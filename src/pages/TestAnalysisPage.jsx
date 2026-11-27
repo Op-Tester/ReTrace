@@ -1,0 +1,264 @@
+import { ArrowLeft, Compass, Plus } from 'lucide-react';
+import { useMemo } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import MistakeCategoryLabel, { getCategoryMeta } from '../components/MistakeCategoryIndicator';
+import { useTests } from '../context/TestsContext';
+import {
+  formatTestDate,
+  getAccuracy,
+  getDominantMistakeCategory,
+  getRecoverableMarks,
+  MISTAKE_CATEGORIES,
+} from '../data/sampleTests';
+
+export default function TestAnalysisPage() {
+  const { testId } = useParams();
+  const { getTestById } = useTests();
+  const test = getTestById(testId);
+
+  const analysis = useMemo(() => {
+    if (!test) return null;
+    const accuracy = getAccuracy(test);
+    const marksLost = Math.max(0, test.maxMarks - test.marksScored);
+    const recoverable = getRecoverableMarks(test);
+    const dominant = getDominantMistakeCategory(test);
+
+    const categoryTotals = {};
+    let categorizedMarks = 0;
+    for (const mistake of test.mistakes || []) {
+      const lost = Number(mistake.marksLost || 0);
+      categorizedMarks += lost;
+      categoryTotals[mistake.category] =
+        (categoryTotals[mistake.category] || 0) + lost;
+    }
+
+    const breakdown = MISTAKE_CATEGORIES.map((category) => {
+      const marks = categoryTotals[category] || 0;
+      const share = categorizedMarks
+        ? Math.round((marks / categorizedMarks) * 100)
+        : 0;
+      return { category, marks, share };
+    })
+      .filter((entry) => entry.marks > 0)
+      .sort((a, b) => b.marks - a.marks);
+
+    return {
+      accuracy,
+      marksLost,
+      recoverable,
+      dominant,
+      breakdown,
+    };
+  }, [test]);
+
+  if (!test || !analysis) {
+    return (
+      <div className="bg-surface border border-border rounded-[12px] p-10 text-center space-y-4">
+        <h1 className="font-display text-xl font-bold text-ink">
+          Test analysis not found
+        </h1>
+        <p className="text-sm text-ink-muted max-w-md mx-auto">
+          The requested test record is not available in this session. Select a test from your archive or log a new one.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link
+            to="/app/tests"
+            className="px-4 py-2 rounded-lg border border-border bg-surface-subtle text-sm font-semibold text-ink hover:bg-sage"
+          >
+            View all tests
+          </Link>
+          <Link
+            to="/app/tests/new"
+            className="px-4 py-2 rounded-lg bg-forest text-on-forest text-sm font-semibold hover:bg-forest-hover"
+          >
+            Add a Test
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {/* Header & Breadcrumb */}
+      <header className="space-y-3 border-b border-border pb-6">
+        <Link
+          to="/app/tests"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Tests</span>
+          <span aria-hidden="true">/</span>
+          <span className="truncate max-w-[260px]">{test.subject}</span>
+        </Link>
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+              {test.title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+              <span>{test.subject}</span>
+              <span aria-hidden="true">·</span>
+              <span>{test.type}</span>
+              <span aria-hidden="true">·</span>
+              <span>{formatTestDate(test.date)}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">{test.durationMins} mins</span>
+            </div>
+          </div>
+
+          <Link
+            to="/app/tests/new"
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-sm font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>Log another test</span>
+          </Link>
+        </div>
+      </header>
+
+      {/* 4-Metric Summary Strip */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+          <p className="text-xs font-medium text-ink-muted">Marks Scored</p>
+          <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            {test.marksScored} / {test.maxMarks}
+          </p>
+          <p className="text-xs text-ink-muted tabular-nums">
+            {analysis.marksLost} marks lost
+          </p>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+          <p className="text-xs font-medium text-ink-muted">Accuracy</p>
+          <p className="font-display text-2xl font-bold text-forest-ink tabular-nums">
+            {analysis.accuracy}%
+          </p>
+          <p className="text-xs text-ink-muted">Raw score ratio</p>
+        </div>
+
+        <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+          <p className="text-xs font-medium text-ink-muted">Recoverable Marks</p>
+          <p className="font-display text-2xl font-bold text-amber tabular-nums">
+            +{analysis.recoverable}
+          </p>
+          <p className="text-xs text-ink-muted">Avoidable non-concept slips</p>
+        </div>
+
+        <div className="bg-sage border border-border-sage rounded-[12px] p-5 space-y-1">
+          <p className="text-xs font-medium text-ink-muted">Primary Pattern</p>
+          <p className="font-display text-lg font-bold text-ink truncate">
+            {analysis.dominant}
+          </p>
+          <p className="text-xs text-ink-muted tabular-nums">
+            {test.mistakes.length}{' '}
+            {test.mistakes.length === 1 ? 'question' : 'questions'} logged
+          </p>
+        </div>
+      </section>
+
+      {/* Breakdown & Course Correction */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Question-by-Question Table */}
+        <section className="lg:col-span-8 bg-surface border border-border rounded-[12px] overflow-hidden">
+          <div className="px-5 py-4 border-b border-border">
+            <h2 className="font-display text-base font-semibold text-ink">
+              Question-by-Question Mistake Log
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Each missed question mapped to its chapter and mistake type.
+            </p>
+          </div>
+
+          {test.mistakes.length === 0 ? (
+            <div className="px-6 py-10 text-center text-sm text-ink-muted">
+              No individual mistakes were logged for this test.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-surface-subtle/60 text-xs font-medium text-ink-muted">
+                    <th className="py-3 px-5">Q#</th>
+                    <th className="py-3 px-4">Chapter & Reflection</th>
+                    <th className="py-3 px-4">Mistake Type</th>
+                    <th className="py-3 px-5 text-right">Lost</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {test.mistakes.map((mistake) => (
+                    <tr key={mistake.id} className="align-top">
+                      <td className="py-4 px-5 text-sm font-semibold text-ink tabular-nums whitespace-nowrap">
+                        {mistake.questionNo}
+                      </td>
+                      <td className="py-4 px-4 space-y-1">
+                        <p className="text-sm font-semibold text-ink">
+                          {mistake.chapter}
+                        </p>
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                          {mistake.note}
+                        </p>
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <MistakeCategoryLabel category={mistake.category} />
+                      </td>
+                      <td className="py-4 px-5 text-right text-sm font-semibold text-amber tabular-nums whitespace-nowrap">
+                        −{mistake.marksLost}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Right Breakdown & Takeaway */}
+        <aside className="lg:col-span-4 space-y-6">
+          <section className="bg-surface border border-border rounded-[12px] p-5 space-y-4">
+            <h2 className="font-display text-base font-semibold text-ink">
+              Error Distribution
+            </h2>
+
+            {analysis.breakdown.length === 0 ? (
+              <p className="text-xs text-ink-muted">No mistake breakdown available.</p>
+            ) : (
+              <div className="space-y-3.5">
+                {analysis.breakdown.map((item) => {
+                  const meta = getCategoryMeta(item.category);
+                  return (
+                    <div key={item.category} className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <MistakeCategoryLabel category={item.category} />
+                        <span className="text-ink-muted tabular-nums shrink-0">
+                          {item.marks}m ({item.share}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-surface-subtle overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${meta.barClass}`}
+                          style={{ width: `${item.share}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="bg-sage border border-border-sage rounded-[12px] p-5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-forest-ink shrink-0" aria-hidden="true" />
+              <h2 className="font-display text-base font-semibold text-ink">
+                Course Correction
+              </h2>
+            </div>
+            <p className="text-sm text-ink-muted leading-relaxed">{test.takeaway}</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

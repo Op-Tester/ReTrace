@@ -1,0 +1,269 @@
+import { ArrowRight, LockKeyhole } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import BrandLogo from '../components/BrandLogo';
+import MistakeCategoryLabel, { getCategoryMeta } from '../components/MistakeCategoryIndicator';
+import ThemeToggle from '../components/ThemeToggle';
+
+const PREVIEW_PATTERNS = [
+  { category: 'Formula / Sign Slip', share: 38, marks: 22 },
+  { category: 'Conceptual Gap', share: 22, marks: 13 },
+  { category: 'Calculation Error', share: 21, marks: 12 },
+  { category: 'Time Pressure', share: 19, marks: 11 },
+];
+
+export default function LandingLoginPage() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+
+  const handlePlaceholderSignIn = (e) => {
+    e.preventDefault();
+    setAuthNotice(
+      'Account sign-in is scheduled for a future phase. Use Explore Demo below to open the workspace.'
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      {/* Clean 3-zone top bar */}
+      <header className="border-b border-border bg-surface/80 backdrop-blur-xs">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
+          <Link to="/" className="focus-visible:rounded-md">
+            <BrandLogo size={28} />
+          </Link>
+
+          <nav
+            aria-label="Landing sections"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-ink-muted"
+          >
+            <a
+              href="#how-it-works"
+              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
+            >
+              How it works
+            </a>
+            <a
+              href="#mistake-model"
+              className="hover:text-ink transition-colors whitespace-nowrap shrink-0"
+            >
+              Mistake taxonomy
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <ThemeToggle compact />
+            <button
+              type="button"
+              onClick={() => navigate('/app')}
+              className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>Explore Demo</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-10 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* Left Editorial Column */}
+            <section className="lg:col-span-7 space-y-8">
+              <div className="space-y-4">
+                <p className="text-sm font-medium text-forest-ink">
+                  Classes 10–12 · Academic Mistake Analysis
+                </p>
+
+                <h1
+                  className="font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-bold tracking-tight text-ink leading-[1.15]"
+                  style={{ textWrap: 'balance' }}
+                >
+                  Spot the pattern. Correct the course.
+                </h1>
+
+                <p className="text-base sm:text-[17px] text-ink-muted leading-relaxed max-w-xl">
+                  Marks rarely drop from one blind spot alone. ReTrace turns your mock tests and unit
+                  papers into a structured mistake log—separating true concept gaps from avoidable
+                  sign slips, misreads, and pacing losses.
+                </p>
+              </div>
+
+              {/* Claim-to-proof preview block */}
+              <div
+                id="mistake-model"
+                className="bg-sage border border-border-sage rounded-[14px] p-6 space-y-5"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-sage pb-4">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-ink">
+                      Sample Term Summary · Class 12 PCM
+                    </h2>
+                    <p className="text-xs text-ink-muted mt-0.5">
+                      6 logged tests · 58 lost marks categorized
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold text-forest-ink tabular-nums">
+                    45 recoverable marks
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  {PREVIEW_PATTERNS.map((item) => {
+                    const meta = getCategoryMeta(item.category);
+                    return (
+                      <div key={item.category} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <MistakeCategoryLabel category={item.category} />
+                          <span className="text-xs text-ink-muted tabular-nums whitespace-nowrap">
+                            {item.marks} marks · {item.share}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-surface/80 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${meta.barClass}`}
+                            style={{ width: `${item.share}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                id="how-it-works"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2 border-t border-border"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-forest-ink tabular-nums">01. Log</p>
+                  <p className="text-sm font-semibold text-ink">Record every missed question</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Capture chapter, marks lost, and the exact reason the answer slipped.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-forest-ink tabular-nums">02. Diagnose</p>
+                  <p className="text-sm font-semibold text-ink">See recurring error patterns</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Separate conceptual gaps from calculation, sign, or timing errors.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold text-forest-ink tabular-nums">03. Correct</p>
+                  <p className="text-sm font-semibold text-ink">Target high-yield revisions</p>
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Focus study hours on the chapters and habits costing the most marks.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Right Login / Demo Entry Card */}
+            <aside className="lg:col-span-5">
+              <div className="bg-surface border border-border rounded-[14px] p-6 sm:p-8 shadow-xs space-y-6">
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-xl font-bold text-ink">
+                    Student Workspace
+                  </h2>
+                  <p className="text-sm text-ink-muted">
+                    Sign in to access your test archive, or open the interactive demo immediately.
+                  </p>
+                </div>
+
+                {/* Primary Demo Action */}
+                <div className="p-4 rounded-xl bg-sage border border-border-sage space-y-3">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-ink">
+                      Preview with sample Class 12 data
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      Explore the dashboard, inspect 6 test analyses, or log a new test.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/app')}
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <span>Explore Demo</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="relative flex items-center py-1">
+                  <div className="flex-1 border-t border-border" />
+                  <span className="px-3 text-xs text-ink-subtle">or sign in</span>
+                  <div className="flex-1 border-t border-border" />
+                </div>
+
+                <form onSubmit={handlePlaceholderSignIn} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="login-email"
+                      className="block text-sm font-medium text-ink"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="aarav.sharma@student.edu"
+                      autoComplete="email"
+                      className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-sm font-medium text-ink"
+                    >
+                      Password
+                    </label>
+                    <input
+                      id="login-password"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                    />
+                  </div>
+
+                  {authNotice && (
+                    <div
+                      role="status"
+                      className="p-3 rounded-lg bg-amber-soft border border-amber/30 text-xs text-ink leading-relaxed"
+                    >
+                      {authNotice}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-ink text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    <LockKeyhole className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                    <span>Sign in</span>
+                  </button>
+                </form>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+
+      <footer className="border-t border-border py-5">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink-subtle">
+          <p>ReTrace · Academic Performance & Mistake Analysis (Classes 10–12)</p>
+          <p>Spot the pattern. Correct the course.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

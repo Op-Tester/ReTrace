@@ -1,0 +1,77 @@
+:root {
+  /* Surfaces (Light Mode — Warm Off-White & Soft Sage) */
+  --rt-canvas: #fbf9f5;
+  --rt-surface: #ffffff;
+  --rt-surface-subtle: #f4f1ea;
+  --rt-sage: #edf3ee;
+  --rt-sage-strong: #dfe9e1;
+
+  /* Borders */
+  --rt-border: #e3e0d7;
+  --rt-border-sage: #c9d7cb;
+
+  /* Typography */
+  --rt-ink: #1b221e;
+  --rt-ink-muted: #4b5650;
+  --rt-ink-subtle: #6b766f;
+
+  /* Brand — Deep Forest Green */
+  --rt-forest: #1b4332;
+  --rt-forest-hover: #143326;
+  --rt-forest-soft: #e6efe9;
+  --rt-forest-ink: #1b4332;
+  --rt-on-forest: #fbf9f5;
+
+  /* Complementary Restrained Accent — Muted Amber */
+  --rt-amber: #b36624;
+  --rt-amber-soft: #faf0e4;
+
+  /* Semantic Indicators (Always paired with explicit labels/icons) */
+  --rt-coral: #b34237;
+  --rt-coral-soft: #fbeceb;
+  --rt-slate: #4f6370;
+  --rt-slate-soft: #ebf0f3;
+
+  /* Elevation & Radii */
+  --rt-shadow-card: 0 1px 2px rgba(27, 34, 30, 0.04);
+  --rt-radius-sm: 6px;
+  --rt-radius-md: 10px;
+  --rt-radius-lg: 14px;
+}
+
+.dark {
+  /* Surfaces (Dark Mode — Deep Forest Charcoal & Muted Sage) */
+  --rt-canvas: #101512;
+  --rt-surface: #171e1a;
+  --rt-surface-subtle: #1d2621;
+  --rt-sage: #1c2821;
+  --rt-sage-strong: #24332a;
+
+  /* Borders */
+  --rt-border: #28332c;
+  --rt-border-sage: #314237;
+
+  /* Typography */
+  --rt-ink: #f1efe9;
+  --rt-ink-muted: #b4bfb8;
+  --rt-ink-subtle: #849189;
+
+  /* Brand — Forest Green (Optically lifted for dark mode contrast) */
+  --rt-forest: #2d6a4f;
+  --rt-forest-hover: #387d5e;
+  --rt-forest-soft: #1d3228;
+  --rt-forest-ink: #7bc49d;
+  --rt-on-forest: #f6f8f6;
+
+  /* Complementary Restrained Accent — Muted Amber */
+  --rt-amber: #dd924c;
+  --rt-amber-soft: #2e2318;
+
+  /* Semantic Indicators */
+  --rt-coral: #e0766b;
+  --rt-coral-soft: #311d1b;
+  --rt-slate: #89a2b2;
+  --rt-slate-soft: #1d272e;
+
+  --rt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+}

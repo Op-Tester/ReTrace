@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./styles/tokens.css";
+
+@theme {
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  --color-canvas: var(--rt-canvas);
+  --color-surface: var(--rt-surface);
+  --color-surface-subtle: var(--rt-surface-subtle);
+  --color-sage: var(--rt-sage);
+  --color-sage-strong: var(--rt-sage-strong);
+
+  --color-border: var(--rt-border);
+  --color-border-sage: var(--rt-border-sage);
+
+  --color-ink: var(--rt-ink);
+  --color-ink-muted: var(--rt-ink-muted);
+  --color-ink-subtle: var(--rt-ink-subtle);
+
+  --color-forest: var(--rt-forest);
+  --color-forest-hover: var(--rt-forest-hover);
+  --color-forest-soft: var(--rt-forest-soft);
+  --color-forest-ink: var(--rt-forest-ink);
+  --color-on-forest: var(--rt-on-forest);
+
+  --color-amber: var(--rt-amber);
+  --color-amber-soft: var(--rt-amber-soft);
+
+  --color-coral: var(--rt-coral);
+  --color-coral-soft: var(--rt-coral-soft);
+  --color-slate: var(--rt-slate);
+  --color-slate-soft: var(--rt-slate-soft);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--rt-canvas);
+    color: var(--rt-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select,
+  input,
+  textarea {
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--rt-forest);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

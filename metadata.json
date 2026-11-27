@@ -1,0 +1,6 @@
+{
+  "name": "ReTrace",
+  "description": "Academic performance and mistake-analysis platform for students in Classes 10–12. Spot the pattern. Correct the course.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
