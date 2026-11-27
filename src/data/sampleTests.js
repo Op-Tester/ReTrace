@@ -18,8 +18,10 @@ export const SUBJECT_OPTIONS = [
 export const TEST_TYPES = [
   'Unit Test',
   'Chapter Quiz',
+  'Half Yearly',
   'Pre-Board',
   'Full Syllabus Mock',
+  'Coaching Assignment',
 ];
 
 export const DEMO_STUDENT = {
@@ -379,3 +381,23 @@ export function computeDashboardSummary(tests) {
     priorityChapters,
   };
 }
+
+export function getProfileScopedTests(tests, profile) {
+  if (!profile?.subjects?.length) return tests;
+  const allowed = new Set(profile.subjects.map((s) => s.toLowerCase()));
+  return tests.filter((t) => allowed.has((t.subject || '').toLowerCase()));
+}
+
+export function getSmartPracticeFocus(tests, profile) {
+  const scopedTests = getProfileScopedTests(tests, profile);
+  const summary = computeDashboardSummary(scopedTests);
+  return {
+    board: profile?.board || 'CBSE',
+    classLevel: profile?.classLevel || 12,
+    stream: profile?.stream || null,
+    subjects: profile?.subjects || [],
+    weakChapters: summary.priorityChapters,
+    dominantMistakePattern: summary.topCategory,
+  };
+}
+

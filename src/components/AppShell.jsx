@@ -1,11 +1,14 @@
 import { FileText, Home, PlusCircle, User } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { DEMO_STUDENT } from '../data/sampleTests';
+import { useAuth } from '../context/AuthContext';
+import { useProfile } from '../context/ProfileContext';
 import BrandLogo from './BrandLogo';
 import ThemeToggle from './ThemeToggle';
 
 export default function AppShell({ children }) {
   const location = useLocation();
+  const { user } = useAuth();
+  const { activeProfile } = useProfile();
 
   const isHomeActive = location.pathname === '/app';
   const isAddTestActive = location.pathname === '/app/tests/new';
@@ -20,6 +23,11 @@ export default function AppShell({ children }) {
         ? 'bg-sage text-forest-ink font-semibold border border-border-sage'
         : 'text-ink-muted hover:text-ink hover:bg-surface-subtle border border-transparent'
     }`;
+
+  const profileTitle = activeProfile?.displayName || user?.displayName || user?.email || 'Student';
+  const profileSubtitle = user
+    ? `Class ${activeProfile?.classLevel || ''} · ${activeProfile?.board || 'CBSE'}`
+    : `Class ${activeProfile?.classLevel || 12} · Demo Mode`;
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
@@ -61,16 +69,14 @@ export default function AppShell({ children }) {
             className="block px-3 py-2.5 rounded-lg bg-sage/70 hover:bg-sage border border-border-sage transition-colors"
           >
             <p className="text-sm font-semibold text-ink truncate">
-              {DEMO_STUDENT.name}
+              {profileTitle}
             </p>
-            <p className="text-xs text-ink-muted truncate">
-              {DEMO_STUDENT.grade} · {DEMO_STUDENT.board}
-            </p>
+            <p className="text-xs text-ink-muted truncate">{profileSubtitle}</p>
           </Link>
         </div>
       </aside>
 
-      {/* Mobile Top Bar (non-sticky so mobile fixed chrome stays well under 15%) */}
+      {/* Mobile Top Bar */}
       <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-border bg-surface">
         <Link to="/app" className="focus-visible:rounded-md">
           <BrandLogo size={26} />

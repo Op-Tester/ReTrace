@@ -1,0 +1,115 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidLoggedTest(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'subject', 'type', 'date',
+          'marksScored', 'maxMarks', 'durationMins', 'takeaway', 'mistakes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'subject', 'type', 'date',
+          'marksScored', 'maxMarks', 'durationMins', 'takeaway', 'mistakes', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.type is string && data.type.size() >= 1 && data.type.size() <= 60
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (data.marksScored is int || data.marksScored is float) && data.marksScored >= 0
+        && (data.maxMarks is int || data.maxMarks is float) && data.maxMarks > 0
+        && data.marksScored <= data.maxMarks
+        && (data.durationMins is int || data.durationMins is float) && data.durationMins >= 5 && data.durationMins <= 600
+        && data.takeaway is string && data.takeaway.size() <= 1000
+        && data.mistakes is list && data.mistakes.size() <= 40
+        && (data.mistakes.size() == 0 || data.mistakes[0] is map)
+        && data.createdAt == request.time;
+    }
+
+    function isValidPracticeSession(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'selectionMode', 'subject', 'chapter', 'mistakeCategory',
+          'sourceTestTitle', 'sourceNote', 'questionCount', 'questionFormat',
+          'modelName', 'status', 'correctCount', 'accuracy', 'questions', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'selectionMode', 'subject', 'chapter', 'mistakeCategory',
+          'sourceTestTitle', 'sourceNote', 'questionCount', 'questionFormat',
+          'modelName', 'status', 'correctCount', 'accuracy', 'questions', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.selectionMode in ['mistake', 'chapter']
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
+        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120
+        && data.mistakeCategory is string && data.mistakeCategory.size() <= 60
+        && data.sourceTestTitle is string && data.sourceTestTitle.size() <= 160
+        && data.sourceNote is string && data.sourceNote.size() <= 500
+        && data.questionCount is int && data.questionCount >= 3 && data.questionCount <= 10
+        && data.questionFormat in ['mixed', 'mcq', 'numerical']
+        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 60
+        && data.status == 'completed'
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.questionCount
+        && (data.accuracy is int || data.accuracy is float) && data.accuracy >= 0 && data.accuracy <= 100
+        && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 10
+        && data.questions[0] is map
+        && data.createdAt == request.time;
+    }
+
+    match /users/{userId}/tests/{testId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(testId);
+      allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(testId) && isValidLoggedTest(incoming(), userId);
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidId(testId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'marksScored', 'takeaway', 'mistakes'])
+        && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 160
+        && (incoming().marksScored is int || incoming().marksScored is float) && incoming().marksScored >= 0 && incoming().marksScored <= existing().maxMarks
+        && incoming().takeaway is string && incoming().takeaway.size() <= 1000
+        && incoming().mistakes is list && incoming().mistakes.size() <= 40
+        && (incoming().mistakes.size() == 0 || incoming().mistakes[0] is map);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(testId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/practiceSessions/{sessionId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(sessionId);
+      allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && isValidPracticeSession(incoming(), userId);
+      allow update: if false;
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,9 +1,11 @@
-import { ArrowRight, LockKeyhole } from 'lucide-react';
+import { ArrowRight, LogIn, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import MistakeCategoryLabel, { getCategoryMeta } from '../components/MistakeCategoryIndicator';
 import ThemeToggle from '../components/ThemeToggle';
+import { useAuth } from '../context/AuthContext';
+import { useProfile } from '../context/ProfileContext';
 
 const PREVIEW_PATTERNS = [
   { category: 'Formula / Sign Slip', share: 38, marks: 22 },
@@ -14,15 +16,62 @@ const PREVIEW_PATTERNS = [
 
 export default function LandingLoginPage() {
   const navigate = useNavigate();
+  const {
+    user,
+    authBusy,
+    authError,
+    setAuthError,
+    enterDemoMode,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    signOutUser,
+  } = useAuth();
+  const { isProfileReady, needsOnboarding } = useProfile();
+
+  const signedInDestination = needsOnboarding ? '/onboarding' : '/app';
+  const signedInLabel = !isProfileReady
+    ? 'Checking profile...'
+    : needsOnboarding
+      ? 'Continue Setup'
+      : 'Open Workspace';
+
+  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [authNotice, setAuthNotice] = useState('');
 
-  const handlePlaceholderSignIn = (e) => {
+  const handleExploreDemo = () => {
+    enterDemoMode();
+    navigate('/app');
+  };
+
+  const handleEmailAuth = async (e) => {
     e.preventDefault();
-    setAuthNotice(
-      'Account sign-in is scheduled for a future phase. Use Explore Demo below to open the workspace.'
-    );
+    if (!email.trim() || !password) {
+      setAuthError('Please enter both your email address and password.');
+      return;
+    }
+
+    try {
+      if (mode === 'signup') {
+        await signUpWithEmail(email, password, fullName);
+      } else {
+        await signInWithEmail(email, password);
+      }
+      navigate('/app');
+    } catch {
+      // Error is handled in AuthContext state
+    }
+  };
+
+  const handleGoogleAuth = async () => {
+    try {
+      await signInWithGoogle();
+      navigate('/app');
+    } catch {
+      // Error is handled in AuthContext state
+    }
   };
 
   return (
@@ -56,10 +105,10 @@ export default function LandingLoginPage() {
             <ThemeToggle compact />
             <button
               type="button"
-              onClick={() => navigate('/app')}
+              onClick={user ? () => navigate(signedInDestination) : handleExploreDemo}
               className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Explore Demo</span>
+              <span>{user ? signedInLabel : 'Explore Demo'}</span>
               <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
@@ -163,95 +212,226 @@ export default function LandingLoginPage() {
             {/* Right Login / Demo Entry Card */}
             <aside className="lg:col-span-5">
               <div className="bg-surface border border-border rounded-[14px] p-6 sm:p-8 shadow-xs space-y-6">
-                <div className="space-y-1.5">
-                  <h2 className="font-display text-xl font-bold text-ink">
-                    Student Workspace
-                  </h2>
-                  <p className="text-sm text-ink-muted">
-                    Sign in to access your test archive, or open the interactive demo immediately.
-                  </p>
-                </div>
-
-                {/* Primary Demo Action */}
-                <div className="p-4 rounded-xl bg-sage border border-border-sage space-y-3">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-ink">
-                      Preview with sample Class 12 data
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      Explore the dashboard, inspect 6 test analyses, or log a new test.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/app')}
-                    className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    <span>Explore Demo</span>
-                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  </button>
-                </div>
-
-                <div className="relative flex items-center py-1">
-                  <div className="flex-1 border-t border-border" />
-                  <span className="px-3 text-xs text-ink-subtle">or sign in</span>
-                  <div className="flex-1 border-t border-border" />
-                </div>
-
-                <form onSubmit={handlePlaceholderSignIn} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="login-email"
-                      className="block text-sm font-medium text-ink"
-                    >
-                      Email address
-                    </label>
-                    <input
-                      id="login-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="aarav.sharma@student.edu"
-                      autoComplete="email"
-                      className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="login-password"
-                      className="block text-sm font-medium text-ink"
-                    >
-                      Password
-                    </label>
-                    <input
-                      id="login-password"
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      autoComplete="current-password"
-                      className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                    />
-                  </div>
-
-                  {authNotice && (
-                    <div
-                      role="status"
-                      className="p-3 rounded-lg bg-amber-soft border border-amber/30 text-xs text-ink leading-relaxed"
-                    >
-                      {authNotice}
+                {user ? (
+                  <div className="space-y-5">
+                    <div className="space-y-1.5">
+                      <h2 className="font-display text-xl font-bold text-ink">
+                        Welcome back
+                      </h2>
+                      <p className="text-sm text-ink-muted">
+                        Signed in as{' '}
+                        <span className="font-semibold text-ink">
+                          {user.displayName || user.email}
+                        </span>
+                      </p>
                     </div>
-                  )}
 
-                  <button
-                    type="submit"
-                    className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-ink text-sm font-semibold transition-colors cursor-pointer"
-                  >
-                    <LockKeyhole className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-                    <span>Sign in</span>
-                  </button>
-                </form>
+                    <button
+                      type="button"
+                      disabled={!isProfileReady}
+                      onClick={() => navigate(signedInDestination)}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <span>{signedInLabel}</span>
+                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={signOutUser}
+                      className="w-full min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-sm font-medium text-ink transition-colors cursor-pointer"
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <h2 className="font-display text-xl font-bold text-ink">
+                        Student Workspace
+                      </h2>
+                      <p className="text-sm text-ink-muted">
+                        Sign in with your ReTrace account, or explore the sample workspace immediately.
+                      </p>
+                    </div>
+
+                    {/* Primary Demo Action */}
+                    <div className="p-4 rounded-xl bg-sage border border-border-sage space-y-3">
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-semibold text-ink">
+                          Preview with sample Class 12 data
+                        </p>
+                        <p className="text-xs text-ink-muted">
+                          Explore the dashboard, inspect 6 test analyses, or log a sample test.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleExploreDemo}
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer"
+                      >
+                        <span>Explore Demo</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="relative flex items-center py-0.5">
+                      <div className="flex-1 border-t border-border" />
+                      <span className="px-3 text-xs text-ink-subtle">or continue with account</span>
+                      <div className="flex-1 border-t border-border" />
+                    </div>
+
+                    {/* Google Sign-In */}
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={handleGoogleAuth}
+                      className="w-full inline-flex items-center justify-center gap-2.5 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-ink text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                        />
+                      </svg>
+                      <span>Continue with Google</span>
+                    </button>
+
+                    {/* Sign in / Create account segmented switcher */}
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-surface-subtle">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('signin');
+                          setAuthError('');
+                        }}
+                        className={`py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                          mode === 'signin'
+                            ? 'bg-surface text-ink shadow-xs'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        Sign in
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('signup');
+                          setAuthError('');
+                        }}
+                        className={`py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                          mode === 'signup'
+                            ? 'bg-surface text-ink shadow-xs'
+                            : 'text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        Create account
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleEmailAuth} className="space-y-3.5">
+                      {mode === 'signup' && (
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="signup-name"
+                            className="block text-sm font-medium text-ink"
+                          >
+                            Full name
+                          </label>
+                          <input
+                            id="signup-name"
+                            type="text"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="Aarav Sharma"
+                            autoComplete="name"
+                            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                          />
+                        </div>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="login-email"
+                          className="block text-sm font-medium text-ink"
+                        >
+                          Email address
+                        </label>
+                        <input
+                          id="login-email"
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="student@example.com"
+                          autoComplete="email"
+                          className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="login-password"
+                          className="block text-sm font-medium text-ink"
+                        >
+                          Password
+                        </label>
+                        <input
+                          id="login-password"
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder={
+                            mode === 'signup' ? 'At least 6 characters' : 'Enter your password'
+                          }
+                          autoComplete={
+                            mode === 'signup' ? 'new-password' : 'current-password'
+                          }
+                          className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                        />
+                      </div>
+
+                      {authError && (
+                        <div
+                          role="alert"
+                          className="p-3 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium leading-relaxed"
+                        >
+                          {authError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={authBusy}
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-ink text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {mode === 'signup' ? (
+                          <UserPlus className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                        ) : (
+                          <LogIn className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {authBusy
+                            ? 'Please wait...'
+                            : mode === 'signup'
+                              ? 'Create account'
+                              : 'Sign in with Email'}
+                        </span>
+                      </button>
+                    </form>
+                  </>
+                )}
               </div>
             </aside>
           </div>

@@ -1,48 +1,91 @@
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useProfile } from '../context/ProfileContext';
 import { useTests } from '../context/TestsContext';
-import {
-  MISTAKE_CATEGORIES,
-  SUBJECT_OPTIONS,
-  TEST_TYPES,
-} from '../data/sampleTests';
+import { MISTAKE_CATEGORIES, TEST_TYPES } from '../data/sampleTests';
+import { getChaptersForSubject } from '../data/subjectCatalogue';
 
 function createEmptyMistake(index) {
   return {
     id: `entry-${Date.now()}-${index}`,
-    questionNo: `Q${String(index + 1).padStart(2, '0')}`,
+    questionNo: '',
     chapter: '',
-    category: MISTAKE_CATEGORIES[0],
-    marksLost: 2,
+    category: '',
+    marksLost: '',
     note: '',
   };
 }
 
+function isMistakeRowEmpty(entry) {
+  return (
+    !entry.questionNo.trim() &&
+    !entry.chapter.trim() &&
+    !entry.category &&
+    entry.marksLost === '' &&
+    !entry.note.trim()
+  );
+}
+
 export default function AddTestPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { activeProfile } = useProfile();
   const { addTest } = useTests();
 
+  const profileSubjects = useMemo(
+    () => (activeProfile?.subjects?.length ? activeProfile.subjects : []),
+    [activeProfile?.subjects]
+  );
+
   const [title, setTitle] = useState('');
-  const [subject, setSubject] = useState('Physics');
-  const [type, setType] = useState('Unit Test');
-  const [date, setDate] = useState('2026-11-27');
-  const [marksScored, setMarksScored] = useState('56');
-  const [maxMarks, setMaxMarks] = useState('70');
-  const [durationMins, setDurationMins] = useState('180');
+  const [subject, setSubject] = useState('');
+  const [type, setType] = useState('');
+  const [date, setDate] = useState('');
+  const [marksScored, setMarksScored] = useState('');
+  const [maxMarks, setMaxMarks] = useState('');
+  const [durationMins, setDurationMins] = useState('');
   const [takeaway, setTakeaway] = useState('');
   const [mistakes, setMistakes] = useState([createEmptyMistake(0)]);
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const numericScored = Number(marksScored) || 0;
-  const numericMax = Number(maxMarks) || 0;
-  const accuracyPreview =
-    numericMax > 0 ? Math.round((numericScored / numericMax) * 1000) / 10 : 0;
-  const totalLost = Math.max(0, numericMax - numericScored);
-  const loggedMistakeMarks = mistakes.reduce(
-    (sum, m) => sum + (Number(m.marksLost) || 0),
-    0
-  );
+  // If the student updates their profile and removes the currently chosen subject, reset to unselected
+  useEffect(() => {
+    if (subject && !profileSubjects.includes(subject)) {
+      setSubject('');
+    }
+  }, [profileSubjects, subject]);
+
+  const suggestedChapters = useMemo(() => {
+    if (!subject) return [];
+    return getChaptersForSubject(subject, activeProfile?.classLevel);
+  }, [subject, activeProfile?.classLevel]);
+
+  const hasScoredValue = marksScored !== '';
+  const hasMaxValue = maxMarks !== '';
+  const numericScored = hasScoredValue ? Number(marksScored) : NaN;
+  const numericMax = hasMaxValue ? Number(maxMarks) : NaN;
+  const marksValidForSummary =
+    hasScoredValue &&
+    hasMaxValue &&
+    Number.isFinite(numericScored) &&
+    Number.isFinite(numericMax) &&
+    numericMax > 0 &&
+    numericScored >= 0 &&
+    numericScored <= numericMax;
+
+  const accuracyPreview = marksValidForSummary
+    ? Math.round((numericScored / numericMax) * 1000) / 10
+    : null;
+  const totalLost = marksValidForSummary
+    ? Math.round((numericMax - numericScored) * 10) / 10
+    : null;
+  const loggedMistakeMarks = mistakes.reduce((sum, m) => {
+    const val = Number(m.marksLost);
+    return sum + (m.marksLost !== '' && Number.isFinite(val) && val > 0 ? val : 0);
+  }, 0);
 
   const updateMistake = (id, field, value) => {
     setMistakes((prev) =>
@@ -58,45 +101,106 @@ export default function AddTestPage() {
     setMistakes((prev) => (prev.length > 1 ? prev.filter((m) => m.id !== id) : prev));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
     if (!title.trim()) {
-      setFormError('Please enter a title for this test.');
+      setFormError('Please enter an assessment title.');
       return;
     }
-    if (numericMax <= 0 || numericScored < 0 || numericScored > numericMax) {
-      setFormError('Marks scored must be between 0 and maximum marks.');
+    if (!subject) {
+      setFormError('Please select a subject from your academic profile.');
+      return;
+    }
+    if (!type) {
+      setFormError('Please select an assessment type.');
+      return;
+    }
+    if (!date) {
+      setFormError('Please select the date the assessment was taken.');
+      return;
+    }
+    if (!hasScoredValue || !Number.isFinite(numericScored) || numericScored < 0) {
+      setFormError('Please enter valid marks obtained (0 or greater).');
+      return;
+    }
+    if (!hasMaxValue || !Number.isFinite(numericMax) || numericMax <= 0) {
+      setFormError('Please enter valid maximum marks greater than 0.');
+      return;
+    }
+    if (numericScored > numericMax) {
+      setFormError('Marks obtained cannot exceed maximum marks.');
+      return;
+    }
+    if (
+      durationMins !== '' &&
+      (!Number.isFinite(Number(durationMins)) || Number(durationMins) <= 0)
+    ) {
+      setFormError('Duration must be a positive number of minutes.');
       return;
     }
 
-    const cleanedMistakes = mistakes
-      .filter((m) => m.chapter.trim() || m.note.trim())
-      .map((m, idx) => ({
-        id: m.id,
-        questionNo: m.questionNo.trim() || `Q${idx + 1}`,
-        chapter: m.chapter.trim() || 'General',
-        category: m.category,
-        marksLost: Math.max(0.5, Number(m.marksLost) || 1),
-        note: m.note.trim() || 'Logged for review.',
-      }));
+    const nonEmptyMistakes = mistakes.filter((m) => !isMistakeRowEmpty(m));
+    for (let i = 0; i < nonEmptyMistakes.length; i += 1) {
+      const m = nonEmptyMistakes[i];
+      if (!m.chapter.trim()) {
+        setFormError(`Please enter a chapter or topic for Mistake #${i + 1}.`);
+        return;
+      }
+      if (!m.category) {
+        setFormError(`Please select a mistake category for Mistake #${i + 1}.`);
+        return;
+      }
+      const lostVal = Number(m.marksLost);
+      if (m.marksLost === '' || !Number.isFinite(lostVal) || lostVal <= 0) {
+        setFormError(`Please enter valid marks lost (> 0) for Mistake #${i + 1}.`);
+        return;
+      }
+    }
 
-    const created = addTest({
-      title: title.trim(),
-      subject,
-      type,
-      date,
-      marksScored: numericScored,
-      maxMarks: numericMax,
-      durationMins: Math.max(15, Number(durationMins) || 60),
-      mistakes: cleanedMistakes,
-      takeaway:
-        takeaway.trim() ||
-        'Review the logged error categories and re-solve missed problems without looking at the solution.',
-    });
+    const totalLoggedMarks = nonEmptyMistakes.reduce(
+      (sum, m) => sum + Number(m.marksLost),
+      0
+    );
+    if (totalLoggedMarks > numericMax - numericScored + 0.001) {
+      setFormError(
+        'Total marks lost in the mistake log cannot exceed total marks lost in the test.'
+      );
+      return;
+    }
 
-    navigate(`/app/tests/${created.id}`);
+    const cleanedMistakes = nonEmptyMistakes.map((m, idx) => ({
+      id: m.id,
+      questionNo: m.questionNo.trim() || `Q${idx + 1}`,
+      chapter: m.chapter.trim(),
+      category: m.category,
+      marksLost: Number(m.marksLost),
+      note: m.note.trim() || 'Logged for review.',
+    }));
+
+    setSubmitting(true);
+    try {
+      const created = await addTest({
+        title: title.trim(),
+        subject,
+        type,
+        date,
+        marksScored: numericScored,
+        maxMarks: numericMax,
+        durationMins: durationMins !== '' ? Number(durationMins) : null,
+        mistakes: cleanedMistakes,
+        takeaway:
+          takeaway.trim() ||
+          'Review the logged error categories and re-solve missed problems without looking at the solution.',
+      });
+
+      navigate(`/app/tests/${created.id}`);
+    } catch (err) {
+      setFormError(err?.message || 'Unable to save test.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -116,12 +220,14 @@ export default function AddTestPage() {
             Add a Test
           </h1>
           <p className="text-sm text-ink-muted">
-            Log your score and categorize missed questions to spot recurring mistake patterns.
+            {user
+              ? `Subjects and chapters follow your Class ${activeProfile?.classLevel} ${activeProfile?.board || 'CBSE'} profile.`
+              : 'Log your score and categorize missed questions to spot recurring mistake patterns.'}
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Form Column */}
         <div className="lg:col-span-8 space-y-6">
           {/* Test Details */}
@@ -138,25 +244,38 @@ export default function AddTestPage() {
                 <input
                   id="test-title"
                   type="text"
+                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Unit Test 5 — Magnetic Effects & Matter"
+                  placeholder="e.g., Unit Test 3 — Ray Optics & Wave Optics"
                   className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="test-subject" className="block text-sm font-medium text-ink">
-                  Subject
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="test-subject" className="block text-sm font-medium text-ink">
+                    Subject
+                  </label>
+                  <Link
+                    to="/app/profile"
+                    className="text-xs font-medium text-forest-ink hover:underline"
+                  >
+                    Edit subjects
+                  </Link>
+                </div>
                 <select
                   id="test-subject"
+                  required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink focus:border-forest focus:outline-none"
+                  className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                    subject ? 'text-ink' : 'text-ink-subtle'
+                  }`}
                 >
-                  {SUBJECT_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
+                  <option value="">Select subject</option>
+                  {profileSubjects.map((opt) => (
+                    <option key={opt} value={opt} className="text-ink">
                       {opt}
                     </option>
                   ))}
@@ -169,12 +288,16 @@ export default function AddTestPage() {
                 </label>
                 <select
                   id="test-type"
+                  required
                   value={type}
                   onChange={(e) => setType(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink focus:border-forest focus:outline-none"
+                  className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                    type ? 'text-ink' : 'text-ink-subtle'
+                  }`}
                 >
+                  <option value="">Select assessment type</option>
                   {TEST_TYPES.map((opt) => (
-                    <option key={opt} value={opt}>
+                    <option key={opt} value={opt} className="text-ink">
                       {opt}
                     </option>
                   ))}
@@ -188,39 +311,45 @@ export default function AddTestPage() {
                 <input
                   id="test-date"
                   type="date"
+                  required
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                  className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm tabular-nums focus:border-forest focus:outline-none ${
+                    date ? 'text-ink' : 'text-ink-subtle'
+                  }`}
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="test-duration" className="block text-sm font-medium text-ink">
-                  Duration (minutes)
+                  Duration (minutes, optional)
                 </label>
                 <input
                   id="test-duration"
                   type="number"
-                  min="10"
-                  max="360"
+                  min="1"
+                  max="600"
                   value={durationMins}
                   onChange={(e) => setDurationMins(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                  placeholder="e.g., 180"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label htmlFor="marks-scored" className="block text-sm font-medium text-ink">
-                  Marks scored
+                  Marks obtained
                 </label>
                 <input
                   id="marks-scored"
                   type="number"
+                  required
                   min="0"
                   step="0.5"
                   value={marksScored}
                   onChange={(e) => setMarksScored(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                  placeholder="e.g., 58"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                 />
               </div>
 
@@ -231,11 +360,13 @@ export default function AddTestPage() {
                 <input
                   id="max-marks"
                   type="number"
+                  required
                   min="1"
-                  step="1"
+                  step="0.5"
                   value={maxMarks}
                   onChange={(e) => setMaxMarks(e.target.value)}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                  placeholder="e.g., 70"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                 />
               </div>
             </div>
@@ -249,7 +380,7 @@ export default function AddTestPage() {
                   Mistake Log
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Break down lost marks by chapter and mistake cause.
+                  Optionally break down lost marks by chapter and mistake cause.
                 </p>
               </div>
               <button
@@ -261,6 +392,12 @@ export default function AddTestPage() {
                 <span>Add question</span>
               </button>
             </div>
+
+            <datalist id="profile-chapter-suggestions">
+              {suggestedChapters.map((chap) => (
+                <option key={chap} value={chap} />
+              ))}
+            </datalist>
 
             <div className="divide-y divide-border">
               {mistakes.map((entry, idx) => (
@@ -292,8 +429,8 @@ export default function AddTestPage() {
                         onChange={(e) =>
                           updateMistake(entry.id, 'questionNo', e.target.value)
                         }
-                        placeholder="Q14"
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                        placeholder="e.g., Q14"
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                       />
                     </div>
 
@@ -303,12 +440,17 @@ export default function AddTestPage() {
                       </label>
                       <input
                         type="text"
+                        list="profile-chapter-suggestions"
                         value={entry.chapter}
                         onChange={(e) =>
                           updateMistake(entry.id, 'chapter', e.target.value)
                         }
-                        placeholder="e.g., Ray Optics"
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:border-forest focus:outline-none"
+                        placeholder={
+                          subject
+                            ? 'Select or type chapter'
+                            : 'Select subject first'
+                        }
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                       />
                     </div>
 
@@ -321,10 +463,13 @@ export default function AddTestPage() {
                         onChange={(e) =>
                           updateMistake(entry.id, 'category', e.target.value)
                         }
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink focus:border-forest focus:outline-none"
+                        className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                          entry.category ? 'text-ink' : 'text-ink-subtle'
+                        }`}
                       >
+                        <option value="">Select mistake type</option>
                         {MISTAKE_CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
+                          <option key={cat} value={cat} className="text-ink">
                             {cat}
                           </option>
                         ))}
@@ -343,7 +488,8 @@ export default function AddTestPage() {
                         onChange={(e) =>
                           updateMistake(entry.id, 'marksLost', e.target.value)
                         }
-                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink tabular-nums focus:border-forest focus:outline-none"
+                        placeholder="e.g., 2"
+                        className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                       />
                     </div>
 
@@ -355,7 +501,7 @@ export default function AddTestPage() {
                         type="text"
                         value={entry.note}
                         onChange={(e) => updateMistake(entry.id, 'note', e.target.value)}
-                        placeholder="e.g., Forgot sign convention for diverging lens focal length"
+                        placeholder="e.g., Forgot sign convention or misread a boundary condition"
                         className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                       />
                     </div>
@@ -395,23 +541,25 @@ export default function AddTestPage() {
               <div className="flex items-center justify-between">
                 <dt className="text-ink-muted">Score</dt>
                 <dd className="font-semibold text-ink tabular-nums">
-                  {numericScored} / {numericMax}
+                  {marksValidForSummary ? `${numericScored} / ${numericMax}` : '—'}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-ink-muted">Accuracy</dt>
                 <dd className="font-semibold text-forest-ink tabular-nums">
-                  {accuracyPreview}%
+                  {accuracyPreview !== null ? `${accuracyPreview}%` : '—'}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-ink-muted">Total marks lost</dt>
-                <dd className="font-semibold text-ink tabular-nums">{totalLost}</dd>
+                <dd className="font-semibold text-ink tabular-nums">
+                  {totalLost !== null ? totalLost : '—'}
+                </dd>
               </div>
               <div className="flex items-center justify-between border-t border-border-sage pt-3">
                 <dt className="text-ink-muted">Marks logged below</dt>
                 <dd className="font-semibold text-amber tabular-nums">
-                  {loggedMistakeMarks}
+                  {loggedMistakeMarks > 0 ? loggedMistakeMarks : '—'}
                 </dd>
               </div>
             </dl>
@@ -427,9 +575,10 @@ export default function AddTestPage() {
 
             <button
               type="submit"
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer"
+              disabled={submitting}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
             >
-              Save & View Analysis
+              {submitting ? 'Saving...' : 'Save & View Analysis'}
             </button>
           </div>
         </aside>

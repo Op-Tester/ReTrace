@@ -2,7 +2,7 @@
 
 > **Spot the pattern. Correct the course.**
 
-ReTrace is an academic performance and mistake-analysis platform built for students in Classes 10–12. It helps students turn graded tests and mock exams into structured mistake logs—separating conceptual gaps from formula/sign slips, calculation errors, misreads, and time pressure.
+ReTrace is an academic performance and mistake-analysis platform built for students in Classes 10–12.
 
 ## Tech Stack
 
@@ -10,50 +10,32 @@ ReTrace is an academic performance and mistake-analysis platform built for stude
 - **Tailwind CSS v4** (`@tailwindcss/vite` with CSS-first `@theme` and `@custom-variant dark`)
 - **React Router** (`react-router-dom`)
 - **Lucide React** (`lucide-react`)
+- **Firebase Web SDK v11.4.0** (loaded via official Google CDN ES modules in `src/lib/firebase.js` without npm installation)
 
-## Project Structure
+## Environment Setup
 
-```text
-├── public/
-│   └── retrace-logo.svg          # Canonical brand mark & favicon
-├── src/
-│   ├── components/
-│   │   ├── AppShell.jsx          # Desktop sidebar + mobile bottom navigation bar
-│   │   ├── BrandLogo.jsx         # Shared logo lockup using /retrace-logo.svg
-│   │   ├── MistakeCategoryIndicator.jsx
-│   │   └── ThemeToggle.jsx       # Persistent light/dark theme switch
-│   ├── context/
-│   │   ├── TestsContext.jsx      # Session state for sample and newly logged tests
-│   │   └── ThemeContext.jsx      # LocalStorage-backed light/dark theme provider
-│   ├── data/
-│   │   └── sampleTests.js        # Class 12 sample tests & analysis utilities
-│   ├── pages/
-│   │   ├── AddTestPage.jsx       # /app/tests/new
-│   │   ├── DashboardPage.jsx     # /app
-│   │   ├── LandingLoginPage.jsx  # /
-│   │   ├── ProfilePage.jsx       # /app/profile
-│   │   ├── TestAnalysisPage.jsx  # /app/tests/:testId
-│   │   └── TestsListPage.jsx     # /app/tests
-│   ├── routes/
-│   │   └── AppRoutes.jsx         # Central route table
-│   ├── styles/
-│   │   └── tokens.css            # Light & dark semantic design tokens
-│   ├── App.jsx
-│   ├── index.css                 # Tailwind v4 entry + @theme configuration
-│   └── main.jsx
-├── .env.example                  # Blank environment variable placeholders
-├── .gitignore
-└── index.html
+Copy `.env.example` to `.env` (already gitignored) and populate your existing Firebase Web App configuration and reCAPTCHA Enterprise site key:
+
+```env
+VITE_FIREBASE_API_KEY=""
+VITE_FIREBASE_AUTH_DOMAIN=""
+VITE_FIREBASE_PROJECT_ID=""
+VITE_FIREBASE_STORAGE_BUCKET=""
+VITE_FIREBASE_MESSAGING_SENDER_ID=""
+VITE_FIREBASE_APP_ID=""
+VITE_FIREBASE_MEASUREMENT_ID=""
+VITE_RECAPTCHA_ENTERPRISE_SITE_KEY=""
+VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=""
 ```
 
 ## Implemented Routes
 
-- `/` — Landing & visual Sign-In view with **Explore Demo** action
+- `/` — Landing & Firebase Sign-In (Email/Password + Google) with **Explore Demo** mode
 - `/app` — Home Dashboard (performance overview, mistake pattern breakdown, recent tests)
 - `/app/tests` — Searchable and filterable archive of logged tests
-- `/app/tests/new` — Add a Test form with dynamic question mistake entries
+- `/app/tests/new` — Add a Test form (saves to Firestore when signed in, or session state in Demo Mode)
 - `/app/tests/:testId` — Individual Test Analysis view
-- `/app/profile` — Student context, appearance preference, and mistake taxonomy guide
+- `/app/profile` — Student account context, appearance preference, and Firestore read/write verification
 
 ## Setup & Commands
 
@@ -61,10 +43,10 @@ ReTrace is an academic performance and mistake-analysis platform built for stude
 # Install dependencies
 npm install
 
-# Start development server (port 3000)
+# Run development server (port 3000)
 npm run dev
 
-# Run production build
+# Build for production
 npm run build
 
 # Preview production build

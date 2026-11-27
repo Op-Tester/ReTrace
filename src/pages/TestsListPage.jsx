@@ -1,28 +1,42 @@
 import { ArrowUpRight, Plus, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import MistakeCategoryLabel from '../components/MistakeCategoryIndicator';
+import { useProfile } from '../context/ProfileContext';
 import { useTests } from '../context/TestsContext';
 import {
   formatTestDate,
   getAccuracy,
   getDominantMistakeCategory,
+  getProfileScopedTests,
   getRecoverableMarks,
 } from '../data/sampleTests';
 
 export default function TestsListPage() {
   const navigate = useNavigate();
+  const { activeProfile } = useProfile();
   const { tests } = useTests();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
 
+  const profileTests = useMemo(
+    () => getProfileScopedTests(tests, activeProfile),
+    [tests, activeProfile]
+  );
+
   const subjects = useMemo(() => {
-    return ['All', ...Array.from(new Set(tests.map((t) => t.subject)))];
-  }, [tests]);
+    return ['All', ...(activeProfile?.subjects || [])];
+  }, [activeProfile?.subjects]);
+
+  useEffect(() => {
+    if (!subjects.includes(subjectFilter)) {
+      setSubjectFilter('All');
+    }
+  }, [subjects, subjectFilter]);
 
   const filteredTests = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return tests.filter((test) => {
+    return profileTests.filter((test) => {
       const matchesSubject =
         subjectFilter === 'All' || test.subject === subjectFilter;
       const matchesQuery =
@@ -32,13 +46,15 @@ export default function TestsListPage() {
         test.type.toLowerCase().includes(q);
       return matchesSubject && matchesQuery;
     });
-  }, [tests, query, subjectFilter]);
+  }, [profileTests, query, subjectFilter]);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
         <div className="space-y-1">
-          <p className="text-xs font-medium text-ink-muted">Test Archive</p>
+          <p className="text-xs font-medium text-ink-muted">
+            Test Archive · Class {activeProfile?.classLevel} {activeProfile?.board || 'CBSE'}
+          </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
             Logged Assessments
           </h1>
@@ -100,18 +116,30 @@ export default function TestsListPage() {
         {filteredTests.length === 0 ? (
           <div className="px-6 py-14 text-center space-y-3">
             <p className="text-sm font-medium text-ink">
-              No tests match your current search or filter.
+              {profileTests.length === 0
+                ? 'No tests logged for your active subjects yet.'
+                : 'No tests match your current search or filter.'}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSubjectFilter('All');
-              }}
-              className="text-sm font-semibold text-forest-ink hover:underline cursor-pointer"
-            >
-              Reset filters
-            </button>
+            {profileTests.length === 0 ? (
+              <Link
+                to="/app/tests/new"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-ink hover:underline"
+              >
+                <span>Add your first test</span>
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSubjectFilter('All');
+                }}
+                className="text-sm font-semibold text-forest-ink hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">

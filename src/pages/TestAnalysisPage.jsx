@@ -103,8 +103,12 @@ export default function TestAnalysisPage() {
               <span>{test.type}</span>
               <span aria-hidden="true">·</span>
               <span>{formatTestDate(test.date)}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{test.durationMins} mins</span>
+              {test.durationMins > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{test.durationMins} mins</span>
+                </>
+              )}
             </div>
           </div>
 
