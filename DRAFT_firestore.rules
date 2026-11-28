@@ -8,7 +8,10 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -49,34 +52,58 @@ service cloud.firestore {
         && data.uid is string
         && data.uid == userId
         && data.uid == request.auth.uid
-        && data.board is string && data.board.size() >= 1 && data.board.size() <= 30
-        && data.classLevel is int && data.classLevel in [10, 11, 12]
+        && data.board is string
+        && data.board.size() >= 1
+        && data.board.size() <= 30
+        && data.classLevel is int
+        && data.classLevel in [10, 11, 12]
         && (data.stream == null || (data.stream is string && data.stream.size() <= 40))
-        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
-        && data.chapters is list && data.chapters.size() >= 1 && data.chapters.size() <= 20
+        && data.subject is string
+        && data.subject.size() >= 1
+        && data.subject.size() <= 60
+        && data.chapters is list
+        && data.chapters.size() >= 1
+        && data.chapters.size() <= 20
         && data.chapters[0] is string
         && data.practiceMode in ['recommended', 'custom', 'general']
         && data.isPersonalized is bool
-        && data.personalizationLabel is string && data.personalizationLabel.size() <= 40
-        && data.questionCount is int && data.questionCount in [3, 5, 10]
-        && data.requestedFormats is list && data.requestedFormats.size() <= 10
-        && data.recommendationReasons is list && data.recommendationReasons.size() <= 10
-        && data.targetMistakeCategories is list && data.targetMistakeCategories.size() <= 10
-        && data.sourceTestIds is list && data.sourceTestIds.size() <= 50
-        && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 60
+        && data.personalizationLabel is string
+        && data.personalizationLabel.size() <= 40
+        && data.questionCount is int
+        && data.questionCount >= 1
+        && data.questionCount <= 20
+        && data.requestedFormats is list
+        && data.requestedFormats.size() <= 10
+        && data.recommendationReasons is list
+        && data.recommendationReasons.size() <= 10
+        && data.targetMistakeCategories is list
+        && data.targetMistakeCategories.size() <= 10
+        && data.sourceTestIds is list
+        && data.sourceTestIds.size() <= 50
+        && data.modelName is string
+        && data.modelName.size() >= 1
+        && data.modelName.size() <= 60
         && data.qualityReview is map
-        && data.questions is list && data.questions.size() == data.questionCount
+        && data.questions is list
+        && data.questions.size() == data.questionCount
         && data.questions[0] is map
-        && data.responses is map && data.responses.size() == 0
-        && (data.marksAwarded is int || data.marksAwarded is float) && data.marksAwarded == 0
-        && (data.totalMaxMarks is int || data.totalMaxMarks is float) && data.totalMaxMarks > 0
-        && (data.attemptedMaxMarks is int || data.attemptedMaxMarks is float) && data.attemptedMaxMarks == 0
+        && data.responses is map
+        && data.responses.size() == 0
+        && (data.marksAwarded is int || data.marksAwarded is float)
+        && data.marksAwarded == 0
+        && (data.totalMaxMarks is int || data.totalMaxMarks is float)
+        && data.totalMaxMarks > 0
+        && (data.attemptedMaxMarks is int || data.attemptedMaxMarks is float)
+        && data.attemptedMaxMarks == 0
         && data.accuracy == null
-        && data.answeredCount is int && data.answeredCount == 0
-        && data.unansweredCount is int && data.unansweredCount == data.questionCount
+        && data.answeredCount is int
+        && data.answeredCount == 0
+        && data.unansweredCount is int
+        && data.unansweredCount == data.questionCount
         && data.status == 'in_progress'
         && data.startedAt == request.time
-        && data.startedAtIso is string && data.startedAtIso.size() <= 40
+        && data.startedAtIso is string
+        && data.startedAtIso.size() <= 40
         && data.completedAt == null
         && data.completedAtIso == null
         && data.createdAt == request.time
@@ -85,7 +112,8 @@ service cloud.firestore {
 
     function isValidPracticeSessionMetrics(data) {
       return data.responses is map
-        && data.responses.size() <= 10
+        && data.responses.size() <= 20
+        && data.responses.size() <= existing().questionCount
         && (data.marksAwarded is int || data.marksAwarded is float)
         && data.marksAwarded >= 0
         && data.marksAwarded <= existing().totalMaxMarks
@@ -94,9 +122,17 @@ service cloud.firestore {
         && (data.attemptedMaxMarks is int || data.attemptedMaxMarks is float)
         && data.attemptedMaxMarks >= 0
         && data.attemptedMaxMarks <= existing().totalMaxMarks
-        && (data.accuracy == null || ((data.accuracy is int || data.accuracy is float) && data.accuracy >= 0 && data.accuracy <= 100))
-        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= existing().questionCount
-        && data.unansweredCount is int && data.unansweredCount >= 0 && data.unansweredCount <= existing().questionCount
+        && (data.accuracy == null || (
+          (data.accuracy is int || data.accuracy is float)
+          && data.accuracy >= 0
+          && data.accuracy <= 100
+        ))
+        && data.answeredCount is int
+        && data.answeredCount >= 0
+        && data.answeredCount <= existing().questionCount
+        && data.unansweredCount is int
+        && data.unansweredCount >= 0
+        && data.unansweredCount <= existing().questionCount
         && (data.answeredCount + data.unansweredCount) == existing().questionCount
         && data.updatedAt == request.time;
     }
@@ -107,25 +143,51 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    // User tests
     match /users/{userId}/tests/{testId} {
-      allow get: if isOwner(userId) && isValidId(userId) && isValidId(testId);
-      allow list: if isOwner(userId) && existing().uid == request.auth.uid;
-      allow create: if isOwner(userId) && isValidId(userId) && isValidId(testId) && incoming().uid == request.auth.uid;
-      allow update: if isOwner(userId) && isValidId(userId) && isValidId(testId) && incoming().uid == existing().uid;
-      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(testId) && existing().uid == request.auth.uid;
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(testId);
+
+      // Only the owner of this user's collection can list its tests
+      allow list: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(testId)
+        && incoming().uid == request.auth.uid;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(testId)
+        && incoming().uid == existing().uid;
+
+      allow delete: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(testId)
+        && existing().uid == request.auth.uid;
     }
 
+    // Verification documents
     match /users/{userId}/_verification/{docId} {
-      allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+      allow read, write: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(docId);
     }
 
+    // Smart Practice sessions
     match /users/{userId}/practiceSessions/{sessionId} {
-      allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sessionId);
+
       allow list: if isOwner(userId);
+
       allow create: if isOwner(userId)
         && isValidId(userId)
         && isValidId(sessionId)
         && isValidPracticeSessionCreate(incoming(), userId);
+
       allow update: if isOwner(userId)
         && isValidId(userId)
         && isValidId(sessionId)
@@ -136,27 +198,31 @@ service cloud.firestore {
         && incoming().questions == existing().questions
         && isValidPracticeSessionMetrics(incoming())
         && (
-          // Action 1: Save progressive answer while keeping status in_progress
+          // Action 1: Save progressive answer
           (
             incoming().status == 'in_progress'
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'responses', 'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks',
-              'accuracy', 'answeredCount', 'unansweredCount', 'updatedAt'
+              'responses', 'marksAwarded', 'totalMaxMarks',
+              'attemptedMaxMarks', 'accuracy', 'answeredCount',
+              'unansweredCount', 'updatedAt'
             ])
           )
           ||
-          // Action 2: Complete session (terminal state transition)
+          // Action 2: Complete session
           (
             incoming().status == 'completed'
             && incoming().completedAt == request.time
-            && (incoming().completedAtIso is string && incoming().completedAtIso.size() <= 40)
+            && incoming().completedAtIso is string
+            && incoming().completedAtIso.size() <= 40
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks',
-              'accuracy', 'answeredCount', 'unansweredCount',
-              'completedAt', 'completedAtIso', 'updatedAt'
+              'status', 'marksAwarded', 'totalMaxMarks',
+              'attemptedMaxMarks', 'accuracy', 'answeredCount',
+              'unansweredCount', 'completedAt',
+              'completedAtIso', 'updatedAt'
             ])
           )
         );
+
       allow delete: if isOwner(userId)
         && isValidId(userId)
         && isValidId(sessionId)

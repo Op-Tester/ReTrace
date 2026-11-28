@@ -5,7 +5,6 @@ import {
   BookOpen,
   Check,
   History,
-  Info,
   Play,
   Plus,
   ShieldAlert,
@@ -33,9 +32,12 @@ import {
   computePracticeAnalytics,
   formatPracticeDate,
   getAllowedFormatsForSubject,
+  MAX_PRACTICE_QUESTION_COUNT,
+  MIN_PRACTICE_QUESTION_COUNT,
+  validatePracticeQuestionCount,
 } from '../utils/practiceAnalytics';
 
-const QUESTION_COUNT_OPTIONS = [3, 5, 10];
+const QUESTION_COUNT_PRESETS = [3, 5, 10];
 
 function buildRecommendationReason(chapterEntry) {
   const parts = [];
@@ -111,11 +113,23 @@ export default function SmartPracticePage() {
   const [selectedChapters, setSelectedChapters] = useState([]);
   const [customChapterInput, setCustomChapterInput] = useState('');
   const [chapterNotice, setChapterNotice] = useState('');
-  const [questionCount, setQuestionCount] = useState(5);
+  const [questionCountMode, setQuestionCountMode] = useState('5'); // '3' | '5' | '10' | 'custom'
+  const [customQuestionCountInput, setCustomQuestionCountInput] = useState('8');
   const [selectedFormats, setSelectedFormats] = useState([]); // empty = Mixed CBSE Pattern
   const [generating, setGenerating] = useState(false);
   const [generationStage, setGenerationStage] = useState('');
   const [generationError, setGenerationError] = useState('');
+
+  const questionCountValidation = useMemo(() => {
+    if (questionCountMode !== 'custom') {
+      return validatePracticeQuestionCount(Number(questionCountMode));
+    }
+    return validatePracticeQuestionCount(customQuestionCountInput);
+  }, [questionCountMode, customQuestionCountInput]);
+
+  const resolvedQuestionCount = questionCountValidation.valid
+    ? questionCountValidation.value
+    : null;
 
   const generationLockRef = useRef(false);
   const queryAppliedRef = useRef(false);
@@ -307,6 +321,13 @@ export default function SmartPracticePage() {
       return;
     }
 
+    const countValidation = validatePracticeQuestionCount(count);
+    if (!countValidation.valid) {
+      setGenerationError(countValidation.error);
+      return;
+    }
+    const validCount = countValidation.value;
+
     generationLockRef.current = true;
     setGenerating(true);
 
@@ -375,7 +396,9 @@ export default function SmartPracticePage() {
           : getAllowedFormatsForSubject(subject);
 
       setGenerationStage(
-        `Generating ${count} CBSE Class ${activeProfile?.classLevel || 12} ${subject} questions & running quality review...`
+        `Generating ${validCount} CBSE Class ${activeProfile?.classLevel || 12} ${subject} ${
+          validCount === 1 ? 'question' : 'questions'
+        } & running quality review...`
       );
 
       const aiResult = await generateValidatedPracticeSet({
@@ -384,7 +407,7 @@ export default function SmartPracticePage() {
         board: activeProfile?.board || 'CBSE',
         subject,
         chapters: normalizedChapters,
-        questionCount: count,
+        questionCount: validCount,
         selectedFormats: formatsToUse,
         recommendationContext: recommendationReasons,
         practiceMode,
@@ -452,7 +475,7 @@ export default function SmartPracticePage() {
     launchPracticeSession({
       subject: top.subject,
       chapters: sameSubjectWeak,
-      count: questionCount,
+      count: resolvedQuestionCount,
       formats: getAllowedFormatsForSubject(top.subject),
     });
   };
@@ -587,21 +610,23 @@ export default function SmartPracticePage() {
           <div className="lg:col-span-5 space-y-6">
             {/* Evidence Status Card */}
             <section className="bg-surface border border-border rounded-[12px] p-5 space-y-4">
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-base font-semibold text-ink">
                     {focus.hasSufficientData
                       ? 'Recommended Weak Chapters'
-                      : 'General Practice Mode'}
+                      : 'General Practice'}
                   </h2>
-                  <span className="text-xs font-medium text-forest-ink">
-                    {focus.hasSufficientData ? 'Personalized' : 'Manual selection'}
-                  </span>
+                  {focus.hasSufficientData && (
+                    <span className="text-xs font-medium text-forest-ink">
+                      Personalized
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-ink-muted leading-relaxed">
                   {focus.hasSufficientData
                     ? focus.evidence.summary
-                    : focus.emptyState.message}
+                    : 'Personalised recommendations unlock after you record tests with chapters and mistake details. Until then, you can choose any subject and chapter for general practice.'}
                 </p>
               </div>
 
@@ -610,23 +635,7 @@ export default function SmartPracticePage() {
                   <div className="h-14 rounded-lg bg-surface-subtle animate-pulse" />
                   <div className="h-14 rounded-lg bg-surface-subtle animate-pulse" />
                 </div>
-              ) : !focus.hasSufficientData ? (
-                <div className="p-4 rounded-lg bg-surface-subtle border border-border space-y-3">
-                  <div className="flex items-start gap-2.5 text-xs text-ink-muted leading-relaxed">
-                    <Info className="w-4 h-4 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
-                    <p>
-                      You are starting in <span className="font-semibold text-ink">General Practice</span> mode. Pick any subject and chapter on the right to begin, or log a test with mistake details to unlock personalized recommendations.
-                    </p>
-                  </div>
-                  <Link
-                    to="/app/tests/new"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-ink hover:underline"
-                  >
-                    <span>Log a test to personalize Smart Practice</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
-              ) : (
+              ) : !focus.hasSufficientData ? null : (
                 <div className="space-y-4">
                   <div className="divide-y divide-border">
                     {focus.chaptersWithMistakes.slice(0, 5).map((item) => {
@@ -684,7 +693,7 @@ export default function SmartPracticePage() {
 
                   <button
                     type="button"
-                    disabled={generating}
+                    disabled={generating || !questionCountValidation.valid}
                     onClick={handleStartRecommendedTop}
                     className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-sage hover:bg-sage-strong border border-border-sage text-forest-ink text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
                   >
@@ -775,7 +784,7 @@ export default function SmartPracticePage() {
                     ? 'Personalized Practice · Targeted to your logged test mistakes in the selected chapters.'
                     : focus.hasSufficientData
                       ? 'Select chapters with recorded mistakes for personalized focus, or practise any syllabus chapter.'
-                      : 'General Practice · Manual syllabus selection (no prior mistake history yet).'}
+                      : 'Choose a subject, chapters, question count, and format to start.'}
                 </p>
               </div>
               <span className="text-xs font-semibold text-forest-ink whitespace-nowrap">
@@ -911,20 +920,37 @@ export default function SmartPracticePage() {
             </div>
 
             {/* Question Count */}
-            <div className="space-y-2">
-              <span className="block text-sm font-medium text-ink">
-                Number of Questions
-              </span>
-              <div className="grid grid-cols-3 gap-3">
-                {QUESTION_COUNT_OPTIONS.map((cnt) => {
-                  const active = questionCount === cnt;
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-ink">
+                  Number of Questions
+                </span>
+                {resolvedQuestionCount !== null && (
+                  <span className="text-xs text-ink-muted tabular-nums">
+                    {resolvedQuestionCount}{' '}
+                    {resolvedQuestionCount === 1 ? 'question' : 'questions'}
+                  </span>
+                )}
+              </div>
+
+              <div
+                role="group"
+                aria-label="Number of questions"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+              >
+                {QUESTION_COUNT_PRESETS.map((cnt) => {
+                  const active = questionCountMode === String(cnt);
                   return (
                     <button
                       key={cnt}
                       type="button"
                       disabled={generating}
-                      onClick={() => setQuestionCount(cnt)}
-                      className={`min-h-[42px] px-4 py-2 rounded-lg border text-sm font-semibold tabular-nums transition-colors cursor-pointer ${
+                      aria-pressed={active}
+                      onClick={() => {
+                        setQuestionCountMode(String(cnt));
+                        if (generationError) setGenerationError('');
+                      }}
+                      className={`min-h-[42px] px-3 py-2 rounded-lg border text-sm font-semibold tabular-nums transition-colors cursor-pointer ${
                         active
                           ? 'bg-forest text-on-forest border-forest'
                           : 'bg-canvas text-ink border-border hover:bg-surface-subtle'
@@ -934,7 +960,65 @@ export default function SmartPracticePage() {
                     </button>
                   );
                 })}
+
+                <button
+                  type="button"
+                  disabled={generating}
+                  aria-pressed={questionCountMode === 'custom'}
+                  onClick={() => {
+                    setQuestionCountMode('custom');
+                    if (generationError) setGenerationError('');
+                  }}
+                  className={`min-h-[42px] px-3 py-2 rounded-lg border text-sm font-semibold transition-colors cursor-pointer ${
+                    questionCountMode === 'custom'
+                      ? 'bg-forest text-on-forest border-forest'
+                      : 'bg-canvas text-ink border-border hover:bg-surface-subtle'
+                  }`}
+                >
+                  Custom
+                </button>
               </div>
+
+              {questionCountMode === 'custom' && (
+                <div className="pt-1 space-y-1.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <label
+                      htmlFor="custom-question-count"
+                      className="text-xs font-medium text-ink-muted shrink-0"
+                    >
+                      Custom count ({MIN_PRACTICE_QUESTION_COUNT}–{MAX_PRACTICE_QUESTION_COUNT})
+                    </label>
+                    <input
+                      id="custom-question-count"
+                      type="text"
+                      inputMode="numeric"
+                      disabled={generating}
+                      value={customQuestionCountInput}
+                      onChange={(e) => {
+                        setCustomQuestionCountInput(e.target.value);
+                        if (generationError) setGenerationError('');
+                      }}
+                      placeholder={`Enter ${MIN_PRACTICE_QUESTION_COUNT}–${MAX_PRACTICE_QUESTION_COUNT}`}
+                      aria-invalid={!questionCountValidation.valid}
+                      aria-describedby="custom-question-count-hint"
+                      className={`w-full sm:w-36 min-h-[40px] px-3 py-1.5 rounded-lg border bg-canvas text-sm text-ink tabular-nums placeholder:text-ink-subtle focus:outline-none ${
+                        questionCountValidation.valid
+                          ? 'border-border focus:border-forest'
+                          : 'border-coral focus:border-coral'
+                      }`}
+                    />
+                  </div>
+                  <p id="custom-question-count-hint" className="text-xs text-ink-muted">
+                    Enter any whole number from {MIN_PRACTICE_QUESTION_COUNT} to{' '}
+                    {MAX_PRACTICE_QUESTION_COUNT}.
+                  </p>
+                  {!questionCountValidation.valid && (
+                    <p role="alert" className="text-xs text-coral font-medium">
+                      {questionCountValidation.error}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Format Focus */}
@@ -1007,12 +1091,17 @@ export default function SmartPracticePage() {
               </p>
               <button
                 type="button"
-                disabled={generating || !selectedSubject || selectedChapters.length === 0}
+                disabled={
+                  generating ||
+                  !selectedSubject ||
+                  selectedChapters.length === 0 ||
+                  !questionCountValidation.valid
+                }
                 onClick={() =>
                   launchPracticeSession({
                     subject: selectedSubject,
                     chapters: selectedChapters,
-                    count: questionCount,
+                    count: resolvedQuestionCount,
                     formats: selectedFormats,
                   })
                 }
@@ -1161,7 +1250,8 @@ export default function SmartPracticePage() {
                               {sess.subject}
                             </p>
                             <p className="text-xs text-ink-muted mt-0.5">
-                              {(sess.chapters || []).join(', ')} ·{' '}
+                              {(sess.chapters || []).join(', ')} · {totalQ}{' '}
+                              {totalQ === 1 ? 'question' : 'questions'} ·{' '}
                               {sess.personalizationLabel || 'Practice'}
                             </p>
                           </td>

@@ -1,7 +1,9 @@
 import {
   CheckCircle2,
+  ChevronRight,
   KeyRound,
   LogOut,
+  Mail,
   Moon,
   Pencil,
   ShieldAlert,
@@ -9,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import MistakeCategoryLabel from '../components/MistakeCategoryIndicator';
 import SubjectSelector from '../components/SubjectSelector';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +23,7 @@ import {
   getAcademicSessionOptions,
   getCurrentAcademicSession,
   getDefaultSubjectsForSetup,
+  resolveCustomSubjects,
 } from '../data/subjectCatalogue';
 
 const CATEGORY_DESCRIPTIONS = {
@@ -69,7 +72,7 @@ function getAuthMethodInfo(user) {
 
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user, changeAccountPassword, signOutUser } = useAuth();
+  const { user, sendPasswordReset, signOutUser } = useAuth();
   const { activeProfile, savingProfile, updateAcademicProfile } = useProfile();
   const { theme, setTheme } = useTheme();
 
@@ -83,24 +86,41 @@ export default function ProfilePage() {
     activeProfile?.academicSession || getCurrentAcademicSession()
   );
   const [editSubjects, setEditSubjects] = useState(activeProfile?.subjects || []);
+  const [editCustomSubjects, setEditCustomSubjects] = useState(() =>
+    resolveCustomSubjects(
+      activeProfile?.subjects || [],
+      activeProfile?.customSubjects,
+      activeProfile?.classLevel || 12
+    )
+  );
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [updatingPassword, setUpdatingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetSuccess, setResetSuccess] = useState('');
 
   const sessionOptions = getAcademicSessionOptions();
 
+  const activeCustomSet = new Set(
+    resolveCustomSubjects(
+      activeProfile?.subjects || [],
+      activeProfile?.customSubjects,
+      activeProfile?.classLevel || 12
+    ).map((s) => s.toLowerCase())
+  );
+
   const startEditingAcademic = () => {
+    const currentSubjects = activeProfile?.subjects || [];
+    const currentClass = activeProfile?.classLevel || 12;
     setEditName(activeProfile?.displayName || '');
-    setEditClass(activeProfile?.classLevel || 12);
+    setEditClass(currentClass);
     setEditStream(activeProfile?.stream || 'Science');
     setEditSession(activeProfile?.academicSession || getCurrentAcademicSession());
-    setEditSubjects(activeProfile?.subjects || []);
+    setEditSubjects(currentSubjects);
+    setEditCustomSubjects(
+      resolveCustomSubjects(currentSubjects, activeProfile?.customSubjects, currentClass)
+    );
     setEditError('');
     setEditSuccess('');
     setEditingAcademic(true);
@@ -146,6 +166,7 @@ export default function ProfilePage() {
         stream: Number(editClass) === 10 ? null : editStream,
         academicSession: editSession.trim(),
         subjects: editSubjects,
+        customSubjects: editCustomSubjects,
       });
       setEditingAcademic(false);
       setEditSuccess(
@@ -158,43 +179,21 @@ export default function ProfilePage() {
     }
   };
 
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    setPasswordError('');
-    setPasswordSuccess('');
+  const handleAccountForgotPassword = async () => {
+    if (!user?.email || sendingReset) return;
+    setResetError('');
+    setResetSuccess('');
+    setSendingReset(true);
 
-    if (!currentPassword) {
-      setPasswordError('Please enter your current password.');
-      return;
-    }
-    if (!newPassword) {
-      setPasswordError('Please enter a new password.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setPasswordError('New password must be at least 6 characters long.');
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setPasswordError('New password must be different from your current password.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New password and confirmation do not match.');
-      return;
-    }
-
-    setUpdatingPassword(true);
     try {
-      await changeAccountPassword(currentPassword, newPassword);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setPasswordSuccess('Your password has been updated.');
+      await sendPasswordReset(user.email);
+      setResetSuccess(
+        `If an email/password account is registered for ${user.email}, a password reset link has been sent. Check your inbox and spam folder.`
+      );
     } catch (err) {
-      setPasswordError(err?.message || 'Unable to update your password.');
+      setResetError(err?.message || 'Unable to send password reset email.');
     } finally {
-      setUpdatingPassword(false);
+      setSendingReset(false);
     }
   };
 
@@ -344,6 +343,8 @@ export default function ProfilePage() {
               onStreamChange={handleEditStreamChange}
               subjects={editSubjects}
               onSubjectsChange={setEditSubjects}
+              customSubjects={editCustomSubjects}
+              onCustomSubjectsChange={setEditCustomSubjects}
             />
 
             {editError && (
@@ -400,16 +401,24 @@ export default function ProfilePage() {
               <p className="text-xs font-medium text-ink-muted">
                 Active Subjects ({activeProfile?.subjects?.length || 0})
               </p>
-              <p className="text-sm font-medium text-ink leading-relaxed">
-                {activeProfile?.subjects?.join(' · ') || 'No subjects selected'}
+              <p className="text-sm font-medium text-ink leading-relaxed break-words">
+                {activeProfile?.subjects?.length
+                  ? activeProfile.subjects
+                      .map((subj) =>
+                        activeCustomSet.has(subj.toLowerCase())
+                          ? `${subj} (Custom)`
+                          : subj
+                      )
+                      .join(' · ')
+                  : 'No subjects selected'}
               </p>
             </div>
           </div>
         )}
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Account Details */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        {/* Account Details & Password Management */}
         <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-4">
           <h2 className="font-display text-base font-semibold text-ink">
             Account
@@ -428,6 +437,57 @@ export default function ProfilePage() {
               </dd>
             </div>
           </dl>
+
+          {user && authInfo.hasPasswordProvider && (
+            <div className="pt-3 border-t border-border space-y-2.5">
+              <p className="text-xs font-medium text-ink-muted">
+                Password & Security
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <Link
+                  to="/app/account/password"
+                  className="inline-flex items-center justify-between gap-2 min-h-[40px] px-3.5 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors flex-1"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <KeyRound className="w-3.5 h-3.5 text-forest-ink shrink-0" aria-hidden="true" />
+                    <span>Change Password</span>
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                </Link>
+
+                <button
+                  type="button"
+                  disabled={sendingReset}
+                  onClick={handleAccountForgotPassword}
+                  className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-lg border border-border bg-canvas hover:bg-surface-subtle text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                >
+                  <Mail className="w-3.5 h-3.5 text-ink-muted shrink-0" aria-hidden="true" />
+                  <span>{sendingReset ? 'Sending link...' : 'Forgot Password'}</span>
+                </button>
+              </div>
+
+              {resetError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium flex items-start gap-2"
+                >
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{resetError}</span>
+                </div>
+              )}
+
+              {resetSuccess && (
+                <div
+                  role="status"
+                  className="p-3 rounded-lg bg-sage border border-border-sage text-xs text-ink font-medium flex items-start gap-2 leading-relaxed"
+                >
+                  <CheckCircle2 className="w-4 h-4 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{resetSuccess}</span>
+                </div>
+              )}
+            </div>
+          )}
         </section>
 
         {/* Theme Preference */}
@@ -470,128 +530,6 @@ export default function ProfilePage() {
           </div>
         </section>
       </div>
-
-      {/* Change Password — shown exclusively when email/password provider is linked */}
-      {user && authInfo.hasPasswordProvider && (
-        <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-5">
-          <div className="flex items-start gap-3">
-            <KeyRound className="w-4 h-4 text-forest-ink shrink-0 mt-1" aria-hidden="true" />
-            <div className="space-y-0.5">
-              <h2 className="font-display text-base font-semibold text-ink">
-                Change Password
-              </h2>
-              <p className="text-xs text-ink-muted">
-                Verify your current password to set a new password for your email sign-in.
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleChangePassword} noValidate className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="current-password"
-                  className="block text-sm font-medium text-ink"
-                >
-                  Current password
-                </label>
-                <input
-                  id="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => {
-                    setCurrentPassword(e.target.value);
-                    if (passwordError) setPasswordError('');
-                    if (passwordSuccess) setPasswordSuccess('');
-                  }}
-                  placeholder="Enter current password"
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="new-password"
-                  className="block text-sm font-medium text-ink"
-                >
-                  New password
-                </label>
-                <input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  value={newPassword}
-                  onChange={(e) => {
-                    setNewPassword(e.target.value);
-                    if (passwordError) setPasswordError('');
-                    if (passwordSuccess) setPasswordSuccess('');
-                  }}
-                  placeholder="Minimum 6 characters"
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="confirm-password"
-                  className="block text-sm font-medium text-ink"
-                >
-                  Confirm new password
-                </label>
-                <input
-                  id="confirm-password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={6}
-                  value={confirmPassword}
-                  onChange={(e) => {
-                    setConfirmPassword(e.target.value);
-                    if (passwordError) setPasswordError('');
-                    if (passwordSuccess) setPasswordSuccess('');
-                  }}
-                  placeholder="Re-enter new password"
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {passwordError && (
-              <div
-                role="alert"
-                className="p-3.5 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium flex items-start gap-2"
-              >
-                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{passwordError}</span>
-              </div>
-            )}
-
-            {passwordSuccess && (
-              <div
-                role="status"
-                className="p-3.5 rounded-lg bg-sage border border-border-sage text-xs text-ink font-medium flex items-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4 text-forest-ink shrink-0" aria-hidden="true" />
-                <span>{passwordSuccess}</span>
-              </div>
-            )}
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={updatingPassword}
-                className="min-h-[42px] px-5 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {updatingPassword ? 'Updating Password...' : 'Update Password'}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
 
       {/* Mistake Taxonomy Reference */}
       <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-4">

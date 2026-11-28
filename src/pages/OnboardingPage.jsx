@@ -41,6 +41,9 @@ export default function OnboardingPage() {
       ? profile.subjects
       : getDefaultSubjectsForSetup(profile?.classLevel || 12, profile?.stream || 'Science')
   );
+  const [customSubjects, setCustomSubjects] = useState(
+    () => profile?.customSubjects || []
+  );
   const [stepError, setStepError] = useState('');
 
   const sessionOptions = getAcademicSessionOptions();
@@ -108,6 +111,7 @@ export default function OnboardingPage() {
         classLevel,
         stream: Number(classLevel) === 10 ? null : stream,
         subjects,
+        customSubjects,
         academicSession,
       });
       navigate('/app', { replace: true });
@@ -371,6 +375,11 @@ export default function OnboardingPage() {
                   onSubjectsChange={(next) => {
                     setStepError('');
                     setSubjects(next);
+                  }}
+                  customSubjects={customSubjects}
+                  onCustomSubjectsChange={(nextCustom) => {
+                    setStepError('');
+                    setCustomSubjects(nextCustom);
                   }}
                 />
 

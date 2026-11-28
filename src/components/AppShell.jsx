@@ -16,7 +16,9 @@ export default function AppShell({ children }) {
   const isTestsActive =
     location.pathname === '/app/tests' ||
     (location.pathname.startsWith('/app/tests/') && !isAddTestActive);
-  const isProfileActive = location.pathname === '/app/profile';
+  const isProfileActive =
+    location.pathname === '/app/profile' ||
+    location.pathname.startsWith('/app/account/');
 
   const navItemClass = (active) =>
     `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${

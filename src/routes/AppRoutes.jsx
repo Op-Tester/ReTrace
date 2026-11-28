@@ -1,9 +1,18 @@
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import BrandLogo from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import AddTestPage from '../pages/AddTestPage';
+import ChangePasswordPage from '../pages/ChangePasswordPage';
 import DashboardPage from '../pages/DashboardPage';
 import LandingLoginPage from '../pages/LandingLoginPage';
 import OnboardingPage from '../pages/OnboardingPage';
@@ -12,6 +21,42 @@ import ProfilePage from '../pages/ProfilePage';
 import SmartPracticePage from '../pages/SmartPracticePage';
 import TestAnalysisPage from '../pages/TestAnalysisPage';
 import TestsListPage from '../pages/TestsListPage';
+
+function ScrollToTopManager() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const prevPathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    if (prevPathnameRef.current === pathname) return;
+    prevPathnameRef.current = pathname;
+
+    // Preserve browser back/forward scroll position on POP navigation
+    if (navigationType === 'POP') return;
+
+    const resetScrollContainers = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      if (document.documentElement) {
+        document.documentElement.scrollTop = 0;
+      }
+      if (document.body) {
+        document.body.scrollTop = 0;
+      }
+      const containers = document.querySelectorAll('main, [data-scroll-container]');
+      containers.forEach((el) => {
+        if (typeof el.scrollTop === 'number') {
+          el.scrollTop = 0;
+        }
+      });
+    };
+
+    resetScrollContainers();
+    const rafId = window.requestAnimationFrame(resetScrollContainers);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pathname, navigationType]);
+
+  return null;
+}
 
 function AuthLoadingScreen({ message = 'Loading your ReTrace workspace...' }) {
   return (
@@ -65,22 +110,26 @@ function WorkspaceLayout() {
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingLoginPage />} />
-      <Route path="/onboarding" element={<OnboardingRouteGuard />} />
+    <>
+      <ScrollToTopManager />
+      <Routes>
+        <Route path="/" element={<LandingLoginPage />} />
+        <Route path="/onboarding" element={<OnboardingRouteGuard />} />
 
-      <Route path="/app" element={<WorkspaceLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="practice" element={<SmartPracticePage />} />
-        <Route path="practice/session/:sessionId" element={<PracticeSessionPage />} />
-        <Route path="tests" element={<TestsListPage />} />
-        <Route path="tests/new" element={<AddTestPage />} />
-        <Route path="tests/:testId" element={<TestAnalysisPage />} />
-        <Route path="tests/:testId/edit" element={<AddTestPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-      </Route>
+        <Route path="/app" element={<WorkspaceLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="practice" element={<SmartPracticePage />} />
+          <Route path="practice/session/:sessionId" element={<PracticeSessionPage />} />
+          <Route path="tests" element={<TestsListPage />} />
+          <Route path="tests/new" element={<AddTestPage />} />
+          <Route path="tests/:testId" element={<TestAnalysisPage />} />
+          <Route path="tests/:testId/edit" element={<AddTestPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="account/password" element={<ChangePasswordPage />} />
+        </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }

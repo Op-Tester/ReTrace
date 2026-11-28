@@ -1,5 +1,5 @@
-import { ArrowRight, LogIn, UserPlus } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, ArrowRight, CheckCircle2, LogIn, Mail, UserPlus } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import MistakeCategoryLabel, { getCategoryMeta } from '../components/MistakeCategoryIndicator';
@@ -16,6 +16,9 @@ const PREVIEW_PATTERNS = [
 
 export default function LandingLoginPage() {
   const navigate = useNavigate();
+  const authPanelRef = useRef(null);
+  const emailInputRef = useRef(null);
+
   const {
     user,
     authBusy,
@@ -25,6 +28,7 @@ export default function LandingLoginPage() {
     signInWithEmail,
     signUpWithEmail,
     signInWithGoogle,
+    sendPasswordReset,
     signOutUser,
   } = useAuth();
   const { isProfileReady, needsOnboarding } = useProfile();
@@ -41,9 +45,56 @@ export default function LandingLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resetSuccess, setResetSuccess] = useState('');
+
   const handleExploreDemo = () => {
     enterDemoMode();
     navigate('/app');
+  };
+
+  const handleNavigateToSignIn = () => {
+    setMode('signin');
+    setResetOpen(false);
+    setResetError('');
+    setResetSuccess('');
+    setAuthError('');
+
+    if (authPanelRef.current) {
+      authPanelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    window.setTimeout(() => {
+      emailInputRef.current?.focus({ preventScroll: true });
+    }, 250);
+  };
+
+  const handleOpenReset = () => {
+    setAuthError('');
+    setResetError('');
+    setResetSuccess('');
+    setResetEmail((prev) => prev || email.trim());
+    setResetOpen(true);
+  };
+
+  const handlePasswordResetSubmit = async (e) => {
+    e.preventDefault();
+    setResetError('');
+    setResetSuccess('');
+    setResetBusy(true);
+
+    try {
+      const result = await sendPasswordReset(resetEmail);
+      setResetSuccess(
+        `If an account is registered with ${result.email}, a password reset link has been sent. Please check your inbox and spam folder.`
+      );
+    } catch (err) {
+      setResetError(err?.message || 'Unable to send password reset email.');
+    } finally {
+      setResetBusy(false);
+    }
   };
 
   const handleEmailAuth = async (e) => {
@@ -105,11 +156,12 @@ export default function LandingLoginPage() {
             <ThemeToggle compact />
             <button
               type="button"
-              onClick={user ? () => navigate(signedInDestination) : handleExploreDemo}
+              onClick={user ? () => navigate(signedInDestination) : handleNavigateToSignIn}
               className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>{user ? signedInLabel : 'Explore Demo'}</span>
-              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {!user && <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />}
+              <span>{user ? signedInLabel : 'Sign In'}</span>
+              {user && <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -210,7 +262,7 @@ export default function LandingLoginPage() {
             </section>
 
             {/* Right Login / Demo Entry Card */}
-            <aside className="lg:col-span-5">
+            <aside id="auth-panel" ref={authPanelRef} className="lg:col-span-5">
               <div className="bg-surface border border-border rounded-[14px] p-6 sm:p-8 shadow-xs space-y-6">
                 {user ? (
                   <div className="space-y-5">
@@ -315,6 +367,9 @@ export default function LandingLoginPage() {
                         type="button"
                         onClick={() => {
                           setMode('signin');
+                          setResetOpen(false);
+                          setResetError('');
+                          setResetSuccess('');
                           setAuthError('');
                         }}
                         className={`py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
@@ -329,6 +384,9 @@ export default function LandingLoginPage() {
                         type="button"
                         onClick={() => {
                           setMode('signup');
+                          setResetOpen(false);
+                          setResetError('');
+                          setResetSuccess('');
                           setAuthError('');
                         }}
                         className={`py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
@@ -341,95 +399,186 @@ export default function LandingLoginPage() {
                       </button>
                     </div>
 
-                    <form onSubmit={handleEmailAuth} className="space-y-3.5">
-                      {mode === 'signup' && (
+                    {mode === 'signin' && resetOpen ? (
+                      <form onSubmit={handlePasswordResetSubmit} noValidate className="space-y-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="text-sm font-semibold text-ink">
+                            Reset password
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResetOpen(false);
+                              setResetError('');
+                              setResetSuccess('');
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-forest-ink hover:underline cursor-pointer"
+                          >
+                            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Back to sign in</span>
+                          </button>
+                        </div>
+
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                          Enter your email address and we will send a link to reset your password.
+                        </p>
+
                         <div className="space-y-1.5">
                           <label
-                            htmlFor="signup-name"
+                            htmlFor="reset-email"
                             className="block text-sm font-medium text-ink"
                           >
-                            Full name
+                            Email address
                           </label>
                           <input
-                            id="signup-name"
-                            type="text"
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="Aarav Sharma"
-                            autoComplete="name"
+                            id="reset-email"
+                            type="email"
+                            value={resetEmail}
+                            onChange={(e) => {
+                              setResetEmail(e.target.value);
+                              if (resetError) setResetError('');
+                              if (resetSuccess) setResetSuccess('');
+                            }}
+                            placeholder="student@example.com"
+                            autoComplete="email"
                             className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                           />
                         </div>
-                      )}
 
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="login-email"
-                          className="block text-sm font-medium text-ink"
-                        >
-                          Email address
-                        </label>
-                        <input
-                          id="login-email"
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="student@example.com"
-                          autoComplete="email"
-                          className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="login-password"
-                          className="block text-sm font-medium text-ink"
-                        >
-                          Password
-                        </label>
-                        <input
-                          id="login-password"
-                          type="password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder={
-                            mode === 'signup' ? 'At least 6 characters' : 'Enter your password'
-                          }
-                          autoComplete={
-                            mode === 'signup' ? 'new-password' : 'current-password'
-                          }
-                          className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-                        />
-                      </div>
-
-                      {authError && (
-                        <div
-                          role="alert"
-                          className="p-3 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium leading-relaxed"
-                        >
-                          {authError}
-                        </div>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={authBusy}
-                        className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-ink text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                      >
-                        {mode === 'signup' ? (
-                          <UserPlus className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-                        ) : (
-                          <LogIn className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                        {resetError && (
+                          <div
+                            role="alert"
+                            className="p-3 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium leading-relaxed"
+                          >
+                            {resetError}
+                          </div>
                         )}
-                        <span>
-                          {authBusy
-                            ? 'Please wait...'
-                            : mode === 'signup'
-                              ? 'Create account'
-                              : 'Sign in with Email'}
-                        </span>
-                      </button>
-                    </form>
+
+                        {resetSuccess && (
+                          <div
+                            role="status"
+                            className="p-3 rounded-lg bg-sage border border-border-sage text-xs text-ink font-medium leading-relaxed flex items-start gap-2"
+                          >
+                            <CheckCircle2
+                              className="w-4 h-4 text-forest-ink shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{resetSuccess}</span>
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={resetBusy}
+                          className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>{resetBusy ? 'Sending link...' : 'Send reset link'}</span>
+                        </button>
+                      </form>
+                    ) : (
+                      <form onSubmit={handleEmailAuth} className="space-y-3.5">
+                        {mode === 'signup' && (
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="signup-name"
+                              className="block text-sm font-medium text-ink"
+                            >
+                              Full name
+                            </label>
+                            <input
+                              id="signup-name"
+                              type="text"
+                              value={fullName}
+                              onChange={(e) => setFullName(e.target.value)}
+                              placeholder="Aarav Sharma"
+                              autoComplete="name"
+                              className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                            />
+                          </div>
+                        )}
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="login-email"
+                            className="block text-sm font-medium text-ink"
+                          >
+                            Email address
+                          </label>
+                          <input
+                            ref={emailInputRef}
+                            id="login-email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            placeholder="student@example.com"
+                            autoComplete="email"
+                            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <label
+                              htmlFor="login-password"
+                              className="block text-sm font-medium text-ink"
+                            >
+                              Password
+                            </label>
+                            {mode === 'signin' && (
+                              <button
+                                type="button"
+                                onClick={handleOpenReset}
+                                className="text-xs font-semibold text-forest-ink hover:underline cursor-pointer"
+                              >
+                                Forgot password?
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            id="login-password"
+                            type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder={
+                              mode === 'signup' ? 'At least 6 characters' : 'Enter your password'
+                            }
+                            autoComplete={
+                              mode === 'signup' ? 'new-password' : 'current-password'
+                            }
+                            className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                          />
+                        </div>
+
+                        {authError && (
+                          <div
+                            role="alert"
+                            className="p-3 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium leading-relaxed"
+                          >
+                            {authError}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={authBusy}
+                          className="w-full inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-ink text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {mode === 'signup' ? (
+                            <UserPlus className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                          ) : (
+                            <LogIn className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
+                          )}
+                          <span>
+                            {authBusy
+                              ? 'Please wait...'
+                              : mode === 'signup'
+                                ? 'Create account'
+                                : 'Sign in with Email'}
+                          </span>
+                        </button>
+                      </form>
+                    )}
                   </>
                 )}
               </div>

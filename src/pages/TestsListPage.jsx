@@ -11,6 +11,7 @@ import {
   getProfileScopedTests,
   getRecoverableMarks,
 } from '../data/sampleTests';
+import { deduplicateSubjectsList } from '../data/subjectCatalogue';
 
 export default function TestsListPage() {
   const navigate = useNavigate();
@@ -25,8 +26,12 @@ export default function TestsListPage() {
   );
 
   const subjects = useMemo(() => {
-    return ['All', ...(activeProfile?.subjects || [])];
-  }, [activeProfile?.subjects]);
+    const merged = deduplicateSubjectsList([
+      ...(activeProfile?.subjects || []),
+      ...profileTests.map((t) => t.subject),
+    ]);
+    return ['All', ...merged];
+  }, [activeProfile?.subjects, profileTests]);
 
   useEffect(() => {
     if (!subjects.includes(subjectFilter)) {

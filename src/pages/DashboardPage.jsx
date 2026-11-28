@@ -13,6 +13,7 @@ import {
   getDominantMistakeCategory,
   getProfileScopedTests,
 } from '../data/sampleTests';
+import { deduplicateSubjectsList } from '../data/subjectCatalogue';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -38,9 +39,12 @@ export default function DashboardPage() {
   );
 
   const availableSubjects = useMemo(() => {
-    const profileSubjects = activeProfile?.subjects || [];
-    return ['All', ...profileSubjects];
-  }, [activeProfile?.subjects]);
+    const merged = deduplicateSubjectsList([
+      ...(activeProfile?.subjects || []),
+      ...profileTests.map((t) => t.subject),
+    ]);
+    return ['All', ...merged];
+  }, [activeProfile?.subjects, profileTests]);
 
   useEffect(() => {
     if (!availableSubjects.includes(subjectFilter)) {

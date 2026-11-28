@@ -190,6 +190,35 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const sendPasswordReset = async (targetEmail) => {
+    const cleanEmail = String(targetEmail || '').trim();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address.');
+    }
+
+    try {
+      const { auth, authMod } = await getFirebaseServices();
+      await authMod.sendPasswordResetEmail(auth, cleanEmail);
+      return { sent: true, email: cleanEmail };
+    } catch (err) {
+      const code = err?.code || '';
+      // Never disclose whether an account exists for the entered email
+      if (code === 'auth/user-not-found') {
+        return { sent: true, email: cleanEmail };
+      }
+      if (code === 'auth/invalid-email') {
+        throw new Error('Please enter a valid email address.');
+      }
+      if (code === 'auth/too-many-requests') {
+        throw new Error('Too many password reset requests. Please wait a few minutes and try again.');
+      }
+      if (code === 'auth/network-request-failed') {
+        throw new Error('Network error while sending reset email. Please check your connection and try again.');
+      }
+      throw new Error('Unable to send password reset email right now. Please try again.');
+    }
+  };
+
   const signOutUser = async () => {
     setAuthError('');
     try {
@@ -221,6 +250,7 @@ export function AuthProvider({ children }) {
         signUpWithEmail,
         signInWithGoogle,
         changeAccountPassword,
+        sendPasswordReset,
         signOutUser,
       }}
     >

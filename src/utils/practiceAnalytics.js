@@ -11,6 +11,77 @@ export const PRACTICE_QUESTION_FORMATS = [
 
 export const PRACTICE_DIFFICULTIES = ['Foundational', 'Standard', 'Challenge'];
 
+export const MIN_PRACTICE_QUESTION_COUNT = 1;
+export const MAX_PRACTICE_QUESTION_COUNT = 20;
+
+export function validatePracticeQuestionCount(raw) {
+  if (raw === null || raw === undefined) {
+    return {
+      valid: false,
+      value: null,
+      error: `Enter a whole number between ${MIN_PRACTICE_QUESTION_COUNT} and ${MAX_PRACTICE_QUESTION_COUNT}.`,
+    };
+  }
+
+  if (typeof raw === 'number') {
+    if (
+      !Number.isInteger(raw) ||
+      raw < MIN_PRACTICE_QUESTION_COUNT ||
+      raw > MAX_PRACTICE_QUESTION_COUNT
+    ) {
+      return {
+        valid: false,
+        value: null,
+        error: `Enter a whole number from ${MIN_PRACTICE_QUESTION_COUNT} to ${MAX_PRACTICE_QUESTION_COUNT}.`,
+      };
+    }
+    return { valid: true, value: raw, error: '' };
+  }
+
+  const trimmed = String(raw).trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      value: null,
+      error: `Enter a whole number between ${MIN_PRACTICE_QUESTION_COUNT} and ${MAX_PRACTICE_QUESTION_COUNT}.`,
+    };
+  }
+
+  if (/^-/.test(trimmed)) {
+    return {
+      valid: false,
+      value: null,
+      error: `Number of questions must be at least ${MIN_PRACTICE_QUESTION_COUNT}.`,
+    };
+  }
+
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      valid: false,
+      value: null,
+      error: `Enter a whole number from ${MIN_PRACTICE_QUESTION_COUNT} to ${MAX_PRACTICE_QUESTION_COUNT} (decimals and symbols are not allowed).`,
+    };
+  }
+
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < MIN_PRACTICE_QUESTION_COUNT) {
+    return {
+      valid: false,
+      value: null,
+      error: `Enter at least ${MIN_PRACTICE_QUESTION_COUNT} question.`,
+    };
+  }
+  if (parsed > MAX_PRACTICE_QUESTION_COUNT) {
+    return {
+      valid: false,
+      value: null,
+      error: `Maximum ${MAX_PRACTICE_QUESTION_COUNT} questions allowed per session.`,
+    };
+  }
+
+  return { valid: true, value: parsed, error: '' };
+}
+
 export function normalizeQuestionFormat(rawFormat) {
   const cleaned = collapseWhitespace(rawFormat);
   if (!cleaned) return 'Short Answer';

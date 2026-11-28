@@ -2,9 +2,12 @@ import { Schema } from 'firebase/ai';
 import { MISTAKE_CATEGORIES } from '../data/sampleTests';
 import { collapseWhitespace, normalizeChapterLabel } from '../utils/chapterUtils';
 import {
+  MAX_PRACTICE_QUESTION_COUNT,
+  MIN_PRACTICE_QUESTION_COUNT,
   normalizeQuestionFormat,
   PRACTICE_DIFFICULTIES,
   PRACTICE_QUESTION_FORMATS,
+  validatePracticeQuestionCount,
 } from '../utils/practiceAnalytics';
 import { GEMINI_MODEL_NAME, generateStructuredJson } from './ai';
 
@@ -463,8 +466,13 @@ function buildGenerationPrompt({
     '6. For Case-Based: write a realistic 3–5 sentence CBSE case/data passage in caseContext and tie the question directly to it.',
     '7. For Short Answer (2–3 marks) and Long Answer/Derivation (4–5 marks): include a clear markingRubric array whose criterion marks sum exactly to maxMarks.',
     '8. Never mention external answer verification sources unless directly part of the problem.',
+    questionCount >= 12
+      ? `9. Because this set has ${questionCount} questions, keep solutionSteps, explanations, and caseContext crisp and concise while preserving complete accuracy.`
+      : '',
     ...repairLines,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 async function runQualityReview({
@@ -537,6 +545,18 @@ export async function generateValidatedPracticeSet({
   recommendationContext = [],
   practiceMode = 'recommended',
 }) {
+  const countCheck = validatePracticeQuestionCount(questionCount);
+  if (!countCheck.valid) {
+    return {
+      ok: false,
+      model: GEMINI_MODEL_NAME,
+      category: 'validation',
+      code: 'ai/invalid-question-count',
+      message: `Question count must be a whole number between ${MIN_PRACTICE_QUESTION_COUNT} and ${MAX_PRACTICE_QUESTION_COUNT}.`,
+    };
+  }
+  const safeQuestionCount = countCheck.value;
+
   const allowedFormats =
     Array.isArray(selectedFormats) && selectedFormats.length > 0
       ? selectedFormats
@@ -552,7 +572,7 @@ export async function generateValidatedPracticeSet({
       board,
       subject,
       chapters,
-      questionCount,
+      questionCount: safeQuestionCount,
       selectedFormats: allowedFormats,
       recommendationContext,
       practiceMode,
@@ -567,7 +587,7 @@ export async function generateValidatedPracticeSet({
       schemaTitle: 'retrace_smart_practice_questions',
       validate: (parsed) => {
         const checked = validateGeneratedPracticeQuestions(parsed?.questions, {
-          expectedCount: questionCount,
+          expectedCount: safeQuestionCount,
           subject,
           selectedChapters: chapters,
           allowedFormats,
@@ -590,7 +610,7 @@ export async function generateValidatedPracticeSet({
     }
 
     const normalized = validateGeneratedPracticeQuestions(genRes.data.questions, {
-      expectedCount: questionCount,
+      expectedCount: safeQuestionCount,
       subject,
       selectedChapters: chapters,
       allowedFormats,

@@ -1,12 +1,16 @@
 import { Check, Plus, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CLASS_10_CATALOGUE,
+  cleanSubjectLabel,
+  deduplicateSubjectsList,
+  getStandardSubjectsForClass,
+  resolveCustomSubjects,
   SENIOR_CATALOGUE,
   STREAM_OPTIONS,
 } from '../data/subjectCatalogue';
 
-function SubjectToggleButton({ label, selected, onToggle }) {
+function SubjectToggleButton({ label, selected, onToggle, isCustom = false }) {
   return (
     <button
       type="button"
@@ -29,6 +33,15 @@ function SubjectToggleButton({ label, selected, onToggle }) {
         <Check className="w-3 h-3" />
       </span>
       <span>{label}</span>
+      {isCustom && (
+        <span
+          className={`text-[11px] font-normal ${
+            selected ? 'text-on-forest/80' : 'text-ink-subtle'
+          }`}
+        >
+          · Custom
+        </span>
+      )}
     </button>
   );
 }
@@ -39,38 +52,121 @@ export default function SubjectSelector({
   onStreamChange,
   subjects,
   onSubjectsChange,
+  customSubjects: controlledCustomSubjects,
+  onCustomSubjectsChange,
 }) {
   const [customInput, setCustomInput] = useState('');
+  const [customFeedback, setCustomFeedback] = useState('');
   const [showCrossStream, setShowCrossStream] = useState(false);
 
   const isClass10 = Number(classLevel) === 10;
 
+  const standardSubjectList = useMemo(
+    () => getStandardSubjectsForClass(classLevel),
+    [classLevel]
+  );
+
+  const customSubjects = useMemo(
+    () => resolveCustomSubjects(subjects, controlledCustomSubjects, classLevel),
+    [subjects, controlledCustomSubjects, classLevel]
+  );
+
+  const selectedKeys = useMemo(
+    () => new Set((subjects || []).map((s) => cleanSubjectLabel(s).toLowerCase())),
+    [subjects]
+  );
+
   const toggleSubject = (subjectName) => {
-    const exists = subjects.includes(subjectName);
+    const clean = cleanSubjectLabel(subjectName);
+    const key = clean.toLowerCase();
+    const exists = selectedKeys.has(key);
+
     if (exists) {
-      onSubjectsChange(subjects.filter((item) => item !== subjectName));
+      onSubjectsChange(
+        (subjects || []).filter((item) => cleanSubjectLabel(item).toLowerCase() !== key)
+      );
       return;
     }
 
     // Keep Mathematics Standard and Mathematics Basic mutually exclusive for Class 10
-    if (isClass10 && CLASS_10_CATALOGUE.mathVariants.includes(subjectName)) {
-      const withoutOtherMath = subjects.filter(
+    if (isClass10 && CLASS_10_CATALOGUE.mathVariants.includes(clean)) {
+      const withoutOtherMath = (subjects || []).filter(
         (item) => !CLASS_10_CATALOGUE.mathVariants.includes(item)
       );
-      onSubjectsChange([...withoutOtherMath, subjectName]);
+      onSubjectsChange(deduplicateSubjectsList([...withoutOtherMath, clean]));
       return;
     }
 
-    onSubjectsChange([...subjects, subjectName]);
+    onSubjectsChange(deduplicateSubjectsList([...(subjects || []), clean]));
+  };
+
+  const handleRemoveCustom = (subjectName) => {
+    const key = cleanSubjectLabel(subjectName).toLowerCase();
+    setCustomFeedback('');
+
+    const nextSelected = (subjects || []).filter(
+      (item) => cleanSubjectLabel(item).toLowerCase() !== key
+    );
+    const nextCustom = customSubjects.filter(
+      (item) => cleanSubjectLabel(item).toLowerCase() !== key
+    );
+
+    onSubjectsChange(nextSelected);
+    if (typeof onCustomSubjectsChange === 'function') {
+      onCustomSubjectsChange(nextCustom);
+    }
   };
 
   const handleAddCustom = () => {
-    const trimmed = customInput.trim();
-    if (!trimmed) return;
-    if (!subjects.some((s) => s.toLowerCase() === trimmed.toLowerCase())) {
-      onSubjectsChange([...subjects, trimmed]);
+    const trimmed = cleanSubjectLabel(customInput);
+    if (!trimmed) {
+      setCustomFeedback('Enter a subject name to add.');
+      return;
     }
+
+    const lower = trimmed.toLowerCase();
+
+    // Prevent duplicating an existing standard CBSE subject
+    const matchingStandard = standardSubjectList.find(
+      (std) => std.toLowerCase() === lower
+    );
+    if (matchingStandard) {
+      if (selectedKeys.has(matchingStandard.toLowerCase())) {
+        setCustomFeedback(`"${matchingStandard}" is already selected.`);
+      } else {
+        toggleSubject(matchingStandard);
+        setCustomFeedback(
+          `"${matchingStandard}" is a standard subject and has been selected.`
+        );
+      }
+      setCustomInput('');
+      return;
+    }
+
+    // Prevent duplicating an existing custom subject (case-insensitive)
+    const matchingCustom = customSubjects.find((c) => c.toLowerCase() === lower);
+    if (matchingCustom) {
+      if (selectedKeys.has(matchingCustom.toLowerCase())) {
+        setCustomFeedback(`"${matchingCustom}" is already added.`);
+      } else {
+        toggleSubject(matchingCustom);
+        setCustomFeedback(
+          `"${matchingCustom}" is already in your custom subjects and has been selected.`
+        );
+      }
+      setCustomInput('');
+      return;
+    }
+
+    const nextCustom = deduplicateSubjectsList([...customSubjects, trimmed]);
+    const nextSubjects = deduplicateSubjectsList([...(subjects || []), trimmed]);
+
+    if (typeof onCustomSubjectsChange === 'function') {
+      onCustomSubjectsChange(nextCustom);
+    }
+    onSubjectsChange(nextSubjects);
     setCustomInput('');
+    setCustomFeedback('');
   };
 
   const handleCustomKeyDown = (e) => {
@@ -89,26 +185,6 @@ export default function SubjectSelector({
   const crossStreamOptions = SENIOR_CATALOGUE.crossStreamAndOptional.filter(
     (subj) => !streamCoreSubjects.includes(subj)
   );
-
-  // Track custom subjects not present in predefined catalogues
-  const knownSubjects = new Set(
-    isClass10
-      ? [
-          ...CLASS_10_CATALOGUE.core,
-          ...CLASS_10_CATALOGUE.mathVariants,
-          ...CLASS_10_CATALOGUE.languages,
-          ...CLASS_10_CATALOGUE.additional,
-        ]
-      : [
-          ...SENIOR_CATALOGUE.Science.core,
-          ...SENIOR_CATALOGUE.Commerce.core,
-          ...SENIOR_CATALOGUE.Humanities.core,
-          ...SENIOR_CATALOGUE.languages,
-          ...SENIOR_CATALOGUE.crossStreamAndOptional,
-        ]
-  );
-
-  const customSubjects = subjects.filter((s) => !knownSubjects.has(s));
 
   return (
     <div className="space-y-6">
@@ -152,7 +228,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -166,7 +242,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -180,7 +256,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -196,7 +272,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -214,7 +290,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -228,7 +304,7 @@ export default function SubjectSelector({
                 <SubjectToggleButton
                   key={subj}
                   label={subj}
-                  selected={subjects.includes(subj)}
+                  selected={selectedKeys.has(subj.toLowerCase())}
                   onToggle={toggleSubject}
                 />
               ))}
@@ -255,7 +331,7 @@ export default function SubjectSelector({
                   <SubjectToggleButton
                     key={subj}
                     label={subj}
-                    selected={subjects.includes(subj)}
+                    selected={selectedKeys.has(subj.toLowerCase())}
                     onToggle={toggleSubject}
                   />
                 )
@@ -265,19 +341,53 @@ export default function SubjectSelector({
         </div>
       )}
 
-      {/* Custom / Other Subject Input */}
+      {/* Custom Subjects displayed alongside standard subjects */}
+      {customSubjects.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-ink-muted">Custom Subjects</p>
+          <div className="flex flex-wrap gap-2">
+            {customSubjects.map((subj) => {
+              const isSelected = selectedKeys.has(subj.toLowerCase());
+              return (
+                <div key={subj} className="inline-flex items-stretch gap-1">
+                  <SubjectToggleButton
+                    label={subj}
+                    selected={isSelected}
+                    onToggle={toggleSubject}
+                    isCustom
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustom(subj)}
+                    aria-label={`Remove custom subject ${subj}`}
+                    title={`Remove ${subj}`}
+                    className="inline-flex items-center justify-center min-w-[34px] min-h-[38px] px-2 rounded-lg border border-border bg-surface hover:bg-coral-soft hover:text-coral hover:border-coral/40 text-ink-muted transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Add Custom / Other Subject Input */}
       <div className="pt-2 border-t border-border space-y-2.5">
         <label htmlFor="custom-subject-input" className="block text-xs font-semibold text-ink-muted">
-          Other / Custom Subject
+          Add Custom Subject
         </label>
         <div className="flex gap-2">
           <input
             id="custom-subject-input"
             type="text"
             value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
+            onChange={(e) => {
+              setCustomInput(e.target.value);
+              if (customFeedback) setCustomFeedback('');
+            }}
             onKeyDown={handleCustomKeyDown}
-            placeholder="e.g., Mass Media, Biotechnology, Painting"
+            placeholder="e.g., Mass Media, Astrophysics, German Literature"
             className="flex-1 min-h-[40px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
           />
           <button
@@ -289,22 +399,10 @@ export default function SubjectSelector({
             <span>Add</span>
           </button>
         </div>
-
-        {customSubjects.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {customSubjects.map((subj) => (
-              <button
-                key={subj}
-                type="button"
-                onClick={() => toggleSubject(subj)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-forest text-on-forest text-xs font-semibold cursor-pointer"
-                title={`Remove ${subj}`}
-              >
-                <span>{subj}</span>
-                <X className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            ))}
-          </div>
+        {customFeedback && (
+          <p role="status" className="text-xs text-ink-muted">
+            {customFeedback}
+          </p>
         )}
       </div>
 

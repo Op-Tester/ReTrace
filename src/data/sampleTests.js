@@ -350,13 +350,23 @@ export function getRecoverableMarks(test) {
     .reduce((sum, m) => sum + Number(m.marksLost || 0), 0);
 }
 
+const INITIAL_SAMPLE_TEST_IDS = new Set(INITIAL_SAMPLE_TESTS.map((t) => t.id));
+
 export function getProfileScopedTests(tests, profile) {
+  if (!Array.isArray(tests)) return [];
+  // Authenticated users' tests are already user-scoped in Firestore:
+  // preserve all historical records even if a subject is later deselected or removed.
+  if (!profile?.isDemo) {
+    return tests;
+  }
   if (!profile?.subjects?.length) return tests;
   const allowed = new Set(
     profile.subjects.map((s) => collapseWhitespace(s).toLowerCase())
   );
-  return tests.filter((t) =>
-    allowed.has(collapseWhitespace(t.subject).toLowerCase())
+  return tests.filter(
+    (t) =>
+      !INITIAL_SAMPLE_TEST_IDS.has(t.id) ||
+      allowed.has(collapseWhitespace(t.subject).toLowerCase())
   );
 }
 

@@ -187,6 +187,61 @@ export function getChaptersForSubject(subject, classLevel) {
   return ['Unit 1', 'Unit 2', 'Unit 3', 'Full Syllabus Review'];
 }
 
+export function getStandardSubjectsForClass(classLevel) {
+  if (Number(classLevel) === 10) {
+    return [
+      ...CLASS_10_CATALOGUE.core,
+      ...CLASS_10_CATALOGUE.mathVariants,
+      ...CLASS_10_CATALOGUE.languages,
+      ...CLASS_10_CATALOGUE.additional,
+    ];
+  }
+  return [
+    ...SENIOR_CATALOGUE.Science.core,
+    ...SENIOR_CATALOGUE.Commerce.core,
+    ...SENIOR_CATALOGUE.Humanities.core,
+    ...SENIOR_CATALOGUE.languages,
+    ...SENIOR_CATALOGUE.crossStreamAndOptional,
+  ];
+}
+
+export function cleanSubjectLabel(value) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function deduplicateSubjectsList(items = []) {
+  const seen = new Set();
+  const result = [];
+  for (const raw of Array.isArray(items) ? items : []) {
+    const clean = cleanSubjectLabel(raw);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+  }
+  return result;
+}
+
+export function resolveCustomSubjects(subjects = [], storedCustomSubjects, classLevel) {
+  const standardKeys = new Set(
+    getStandardSubjectsForClass(classLevel).map((s) => s.toLowerCase())
+  );
+  const fromStored = Array.isArray(storedCustomSubjects)
+    ? storedCustomSubjects.filter((s) => {
+        const clean = cleanSubjectLabel(s);
+        return clean && !standardKeys.has(clean.toLowerCase());
+      })
+    : [];
+  const fromSelected = (Array.isArray(subjects) ? subjects : []).filter((s) => {
+    const clean = cleanSubjectLabel(s);
+    return clean && !standardKeys.has(clean.toLowerCase());
+  });
+  return deduplicateSubjectsList([...fromStored, ...fromSelected]);
+}
+
 export const DEMO_PROFILE = {
   displayName: 'Aarav Sharma',
   email: 'demo@retrace.app',
@@ -194,6 +249,7 @@ export const DEMO_PROFILE = {
   classLevel: 12,
   stream: 'Science',
   subjects: ['Physics', 'Chemistry', 'Mathematics', 'English Core', 'Computer Science'],
+  customSubjects: [],
   academicSession: getCurrentAcademicSession(),
   onboardingCompleted: true,
   isDemo: true,

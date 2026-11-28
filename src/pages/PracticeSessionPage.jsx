@@ -429,6 +429,8 @@ export default function PracticeSessionPage() {
               </h1>
               <p className="text-xs sm:text-sm text-ink-muted leading-relaxed break-words">
                 Chapters: {(session.chapters || []).join(' · ')} ·{' '}
+                {metrics.totalQuestions}{' '}
+                {metrics.totalQuestions === 1 ? 'question' : 'questions'} ·{' '}
                 {formatPracticeDate(session.completedAtIso || session.startedAtIso)}
               </p>
             </div>
@@ -818,8 +820,8 @@ export default function PracticeSessionPage() {
                 Question {currentIndex + 1} of {metrics.totalQuestions}
               </p>
               <p className="text-xs text-ink-muted">
-                {metrics.answeredCount} answered · {metrics.marksAwarded} /{' '}
-                {metrics.totalMaxMarks} marks
+                {metrics.answeredCount} / {metrics.totalQuestions} answered ·{' '}
+                {metrics.marksAwarded} / {metrics.totalMaxMarks} marks
               </p>
             </div>
           </div>

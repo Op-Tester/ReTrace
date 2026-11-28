@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { DEMO_PROFILE } from '../data/subjectCatalogue';
+import {
+  deduplicateSubjectsList,
+  DEMO_PROFILE,
+  resolveCustomSubjects,
+} from '../data/subjectCatalogue';
 import { getFirebaseServices } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 
@@ -16,6 +20,21 @@ export function ProfileProvider({ children }) {
 
   // Separate demo profile so Demo Mode never touches Firestore
   const [demoProfile, setDemoProfile] = useState(DEMO_PROFILE);
+
+  const normalizeLoadedProfile = (data) => {
+    if (!data) return null;
+    const subjects = deduplicateSubjectsList(data.subjects || []);
+    const customSubjects = resolveCustomSubjects(
+      subjects,
+      data.customSubjects,
+      data.classLevel || 12
+    );
+    return {
+      ...data,
+      subjects,
+      customSubjects,
+    };
+  };
 
   const fetchProfile = useCallback(async (activeUser) => {
     if (!activeUser) {
@@ -36,7 +55,7 @@ export function ProfileProvider({ children }) {
       const snapshot = await getDoc(profileRef);
 
       if (snapshot.exists()) {
-        setProfile(snapshot.data());
+        setProfile(normalizeLoadedProfile(snapshot.data()));
       } else {
         setProfile(null);
       }
@@ -75,6 +94,7 @@ export function ProfileProvider({ children }) {
     classLevel,
     stream,
     subjects,
+    customSubjects,
     academicSession,
   }) => {
     if (!user) {
@@ -96,6 +116,12 @@ export function ProfileProvider({ children }) {
       const cleanName = displayName.trim();
       const normalizedClass = Number(classLevel);
       const cleanStream = normalizedClass === 10 ? null : stream || 'Science';
+      const cleanSubjects = deduplicateSubjectsList(subjects);
+      const cleanCustomSubjects = resolveCustomSubjects(
+        cleanSubjects,
+        customSubjects !== undefined ? customSubjects : existing.data()?.customSubjects,
+        normalizedClass
+      );
 
       const payload = {
         displayName: cleanName,
@@ -103,7 +129,8 @@ export function ProfileProvider({ children }) {
         board: board || 'CBSE',
         classLevel: normalizedClass,
         stream: cleanStream,
-        subjects: Array.from(new Set(subjects.map((s) => s.trim()).filter(Boolean))),
+        subjects: cleanSubjects,
+        customSubjects: cleanCustomSubjects,
         academicSession: academicSession.trim(),
         onboardingCompleted: true,
         updatedAt: serverTimestamp(),
@@ -150,11 +177,23 @@ export function ProfileProvider({ children }) {
   const updateAcademicProfile = async (updates) => {
     if (!user) {
       const normalizedClass = Number(updates.classLevel ?? demoProfile.classLevel);
+      const cleanSubjects = deduplicateSubjectsList(
+        updates.subjects ?? demoProfile.subjects
+      );
+      const cleanCustomSubjects = resolveCustomSubjects(
+        cleanSubjects,
+        updates.customSubjects !== undefined
+          ? updates.customSubjects
+          : demoProfile.customSubjects,
+        normalizedClass
+      );
       const nextDemo = {
         ...demoProfile,
         ...updates,
         classLevel: normalizedClass,
         stream: normalizedClass === 10 ? null : updates.stream || demoProfile.stream || 'Science',
+        subjects: cleanSubjects,
+        customSubjects: cleanCustomSubjects,
       };
       setDemoProfile(nextDemo);
       return nextDemo;
@@ -166,6 +205,10 @@ export function ProfileProvider({ children }) {
       classLevel: updates.classLevel ?? profile?.classLevel ?? 12,
       stream: updates.stream ?? profile?.stream ?? null,
       subjects: updates.subjects ?? profile?.subjects ?? [],
+      customSubjects:
+        updates.customSubjects !== undefined
+          ? updates.customSubjects
+          : profile?.customSubjects ?? [],
       academicSession: updates.academicSession ?? profile?.academicSession ?? DEMO_PROFILE.academicSession,
     });
   };
