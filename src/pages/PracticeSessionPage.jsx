@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -22,32 +23,38 @@ import {
   formatPracticeDate,
 } from '../utils/practiceAnalytics';
 
-function OutcomeStatus({ outcome, marksAwarded, maxMarks }) {
+function OutcomeStatus({ outcome, marksAwarded, maxMarks, compact = false }) {
   if (outcome === 'correct') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-ink">
+      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-forest-ink tabular-nums">
         <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>
-          Correct · {marksAwarded} / {maxMarks} marks
+          {compact
+            ? `Correct · ${marksAwarded}/${maxMarks}`
+            : `Correct · ${marksAwarded} / ${maxMarks} marks`}
         </span>
       </span>
     );
   }
   if (outcome === 'partial') {
     return (
-      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber">
+      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber tabular-nums">
         <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>
-          Partial Credit · {marksAwarded} / {maxMarks} marks
+          {compact
+            ? `Partially Correct · ${marksAwarded}/${maxMarks}`
+            : `Partially Correct · ${marksAwarded} / ${maxMarks} marks`}
         </span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-coral">
+    <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-coral tabular-nums">
       <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
       <span>
-        Needs Correction · {marksAwarded} / {maxMarks} marks
+        {compact
+          ? `Incorrect · ${marksAwarded}/${maxMarks}`
+          : `Incorrect · ${marksAwarded} / ${maxMarks} marks`}
       </span>
     </span>
   );
@@ -78,6 +85,9 @@ export default function PracticeSessionPage() {
   const [saveStatusNote, setSaveStatusNote] = useState('');
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [pendingSaveRetry, setPendingSaveRetry] = useState(null);
+
+  // Completed-session accordion state: every question starts collapsed
+  const [expandedQuestionIds, setExpandedQuestionIds] = useState(() => new Set());
 
   const initialIndexSetRef = useRef(false);
 
@@ -118,6 +128,25 @@ export default function PracticeSessionPage() {
     setCurrentIndex(firstUnanswered >= 0 ? firstUnanswered : 0);
   }, [session]);
 
+  const isCompleted = session?.status === 'completed';
+
+  // Ensure all completed-session review rows start collapsed on load or reopen
+  useEffect(() => {
+    setExpandedQuestionIds(new Set());
+  }, [sessionId, isCompleted]);
+
+  const toggleReviewQuestion = (questionId) => {
+    setExpandedQuestionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) {
+        next.delete(questionId);
+      } else {
+        next.add(questionId);
+      }
+      return next;
+    });
+  };
+
   const questions = session?.questions || [];
   const responses = session?.responses || {};
   const metrics = useMemo(
@@ -125,7 +154,6 @@ export default function PracticeSessionPage() {
     [questions, responses]
   );
 
-  const isCompleted = session?.status === 'completed';
   const currentQuestion = questions[currentIndex] || null;
   const currentResponse = currentQuestion ? responses[currentQuestion.id] : null;
   const currentDraft = currentQuestion ? draftAnswers[currentQuestion.id] ?? '' : '';
@@ -234,7 +262,6 @@ export default function PracticeSessionPage() {
             evaluationMethod: 'numerical-match',
           };
         } else {
-          // Ambiguous / unit-converted / symbolic expression -> evaluate with Gemini
           const aiEval = await evaluatePracticeAnswerWithGemini({
             classLevel: session.classLevel || activeProfile?.classLevel || 12,
             stream: session.stream ?? activeProfile?.stream ?? null,
@@ -252,7 +279,6 @@ export default function PracticeSessionPage() {
           evaluationResult = aiEval;
         }
       } else {
-        // Subjective formats: Short Answer, Long Answer/Derivation, Case-Based
         const aiEval = await evaluatePracticeAnswerWithGemini({
           classLevel: session.classLevel || activeProfile?.classLevel || 12,
           stream: session.stream ?? activeProfile?.stream ?? null,
@@ -347,7 +373,7 @@ export default function PracticeSessionPage() {
 
   if (loadingSessions || fetchingDirect) {
     return (
-      <div className="bg-surface border border-border rounded-[12px] p-10 text-center space-y-2">
+      <div className="bg-surface border border-border rounded-[12px] p-8 sm:p-10 text-center space-y-2">
         <p className="text-sm font-medium text-ink">
           Loading Smart Practice session...
         </p>
@@ -357,7 +383,7 @@ export default function PracticeSessionPage() {
 
   if (loadError || !session) {
     return (
-      <div className="bg-surface border border-border rounded-[12px] p-10 text-center space-y-4 max-w-xl mx-auto">
+      <div className="bg-surface border border-border rounded-[12px] p-6 sm:p-10 text-center space-y-4 max-w-xl mx-auto">
         <h1 className="font-display text-xl font-bold text-ink">
           Practice session unavailable
         </h1>
@@ -366,7 +392,7 @@ export default function PracticeSessionPage() {
         </p>
         <Link
           to="/app/practice"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-forest text-on-forest text-sm font-semibold hover:bg-forest-hover"
+          className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-forest text-on-forest text-sm font-semibold hover:bg-forest-hover"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Smart Practice</span>
@@ -375,7 +401,7 @@ export default function PracticeSessionPage() {
     );
   }
 
-  // COMPLETED SESSION REVIEW VIEW
+  // COMPLETED SESSION REVIEW VIEW (Collapsible Question Accordion)
   if (isCompleted) {
     const firstChapter = session.chapters?.[0] || '';
     const practiceAgainUrl = `/app/practice?subject=${encodeURIComponent(
@@ -383,8 +409,8 @@ export default function PracticeSessionPage() {
     )}${firstChapter ? `&chapter=${encodeURIComponent(firstChapter)}` : ''}`;
 
     return (
-      <div className="space-y-8 max-w-4xl">
-        <header className="space-y-3 border-b border-border pb-6">
+      <div className="space-y-6 sm:space-y-8 max-w-4xl min-w-0">
+        <header className="space-y-3 border-b border-border pb-5 sm:pb-6">
           <Link
             to="/app/practice?tab=history"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
@@ -394,14 +420,14 @@ export default function PracticeSessionPage() {
           </Link>
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-1">
+            <div className="space-y-1.5 min-w-0">
               <p className="text-xs font-medium text-forest-ink">
                 {session.personalizationLabel || 'Smart Practice'} · Completed
               </p>
-              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink break-words">
                 {session.subject} Session Review
               </h1>
-              <p className="text-sm text-ink-muted">
+              <p className="text-xs sm:text-sm text-ink-muted leading-relaxed break-words">
                 Chapters: {(session.chapters || []).join(' · ')} ·{' '}
                 {formatPracticeDate(session.completedAtIso || session.startedAtIso)}
               </p>
@@ -410,7 +436,7 @@ export default function PracticeSessionPage() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to={practiceAgainUrl}
-                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
               >
                 <span>Practice Again</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -419,19 +445,22 @@ export default function PracticeSessionPage() {
           </div>
         </header>
 
-        {/* Session Summary Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+        {/* Session Summary Strip — always visible */}
+        <section
+          aria-label="Completed session summary"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+        >
+          <div className="bg-surface border border-border rounded-[12px] p-4 sm:p-5 space-y-1 min-w-0">
             <p className="text-xs font-medium text-ink-muted">Total Score</p>
-            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            <p className="font-display text-xl sm:text-2xl font-bold text-ink tabular-nums">
               {metrics.marksAwarded} / {metrics.totalMaxMarks}
             </p>
             <p className="text-xs text-ink-muted">Marks awarded</p>
           </div>
 
-          <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+          <div className="bg-surface border border-border rounded-[12px] p-4 sm:p-5 space-y-1 min-w-0">
             <p className="text-xs font-medium text-ink-muted">Session Accuracy</p>
-            <p className="font-display text-2xl font-bold text-forest-ink tabular-nums">
+            <p className="font-display text-xl sm:text-2xl font-bold text-forest-ink tabular-nums">
               {session.accuracy !== null && session.accuracy !== undefined
                 ? `${session.accuracy}%`
                 : '—'}
@@ -441,9 +470,9 @@ export default function PracticeSessionPage() {
             </p>
           </div>
 
-          <div className="bg-surface border border-border rounded-[12px] p-5 space-y-1">
+          <div className="bg-surface border border-border rounded-[12px] p-4 sm:p-5 space-y-1 min-w-0">
             <p className="text-xs font-medium text-ink-muted">Attempted</p>
-            <p className="font-display text-2xl font-bold text-ink tabular-nums">
+            <p className="font-display text-xl sm:text-2xl font-bold text-ink tabular-nums">
               {metrics.answeredCount} / {metrics.totalQuestions}
             </p>
             <p className="text-xs text-ink-muted tabular-nums">
@@ -451,9 +480,9 @@ export default function PracticeSessionPage() {
             </p>
           </div>
 
-          <div className="bg-sage border border-border-sage rounded-[12px] p-5 space-y-1">
+          <div className="bg-sage border border-border-sage rounded-[12px] p-4 sm:p-5 space-y-1 min-w-0">
             <p className="text-xs font-medium text-ink-muted">Practice Basis</p>
-            <p className="font-display text-base font-bold text-ink">
+            <p className="font-display text-sm sm:text-base font-bold text-ink break-words">
               {session.personalizationLabel || 'Smart Practice'}
             </p>
             <p className="text-xs text-ink-muted">
@@ -463,142 +492,268 @@ export default function PracticeSessionPage() {
         </section>
 
         {session.qualityReview?.note && (
-          <p className="px-4 py-3 rounded-lg bg-surface-subtle border border-border text-xs text-ink-muted leading-relaxed">
+          <p className="px-4 py-3 rounded-lg bg-surface-subtle border border-border text-xs text-ink-muted leading-relaxed break-words">
             <span className="font-semibold text-ink">Quality Check:</span>{' '}
             {session.qualityReview.note}
           </p>
         )}
 
-        {/* Question-by-Question Review */}
-        <section className="space-y-4">
-          <h2 className="font-display text-lg font-semibold text-ink">
-            Questions, Answers & Worked Explanations
-          </h2>
+        {/* Question-by-Question Collapsible Review */}
+        <section className="space-y-3 sm:space-y-4">
+          <div className="space-y-0.5">
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Questions, Answers & Worked Explanations
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Select any question below to inspect your answer, evaluation feedback, and worked solution.
+            </p>
+          </div>
 
-          <div className="space-y-5">
+          <div className="space-y-3">
             {questions.map((q, idx) => {
               const resp = responses[q.id];
               const isAnswered = Boolean(resp?.evaluated);
+              const isExpanded = expandedQuestionIds.has(q.id);
               const correctOptText =
                 q.format === 'MCQ'
                   ? (q.options || []).find((o) => o.id === q.correctAnswer)?.text
                   : null;
 
+              const triggerId = `review-trigger-${q.id}`;
+              const panelId = `review-panel-${q.id}`;
+
               return (
                 <article
                   key={q.id}
-                  className="bg-surface border border-border rounded-[12px] p-6 space-y-4"
+                  className="bg-surface border border-border rounded-[12px] overflow-hidden"
                 >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-medium text-ink-muted tabular-nums">
-                        Question {idx + 1} · {q.chapter} · {q.format} · {q.difficulty} ·{' '}
-                        {q.maxMarks} {q.maxMarks === 1 ? 'mark' : 'marks'}
-                      </p>
-                      <p className="text-xs text-ink-subtle">
-                        Objective: {q.learningObjective}
-                      </p>
+                  {/* Collapsed Accordion Header Row */}
+                  <button
+                    type="button"
+                    id={triggerId}
+                    aria-expanded={isExpanded}
+                    aria-controls={panelId}
+                    onClick={() => toggleReviewQuestion(q.id)}
+                    className="w-full text-left px-4 py-3.5 sm:px-5 sm:py-4 flex items-center justify-between gap-3 hover:bg-surface-subtle/60 transition-colors cursor-pointer min-h-[56px]"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="text-sm font-semibold text-ink tabular-nums shrink-0">
+                          Question {idx + 1}
+                        </span>
+                        <span className="text-xs text-ink-muted break-words min-w-0">
+                          {q.chapter} · {q.format}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {isAnswered ? (
+                          <OutcomeStatus
+                            outcome={resp.outcome}
+                            marksAwarded={resp.marksAwarded}
+                            maxMarks={q.maxMarks}
+                            compact
+                          />
+                        ) : (
+                          <span className="text-xs font-medium text-ink-muted tabular-nums">
+                            Not Attempted · 0/{q.maxMarks}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    {isAnswered ? (
-                      <OutcomeStatus
-                        outcome={resp.outcome}
-                        marksAwarded={resp.marksAwarded}
-                        maxMarks={q.maxMarks}
-                      />
-                    ) : (
-                      <span className="text-xs font-medium text-ink-muted">
-                        Not attempted
-                      </span>
-                    )}
-                  </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
-                  {q.caseContext && (
-                    <div className="p-4 rounded-lg bg-surface-subtle border border-border text-sm text-ink leading-relaxed">
-                      {q.caseContext}
-                    </div>
-                  )}
+                  {/* Collapsible Detail Panel */}
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={triggerId}
+                    aria-hidden={!isExpanded}
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                      isExpanded
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'grid-rows-[0fr] opacity-0 invisible'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="px-4 pb-5 pt-4 sm:px-5 sm:pb-6 border-t border-border space-y-4">
+                        <div className="space-y-1 text-xs text-ink-muted">
+                          <p className="tabular-nums break-words">
+                            {q.difficulty} · {q.maxMarks}{' '}
+                            {q.maxMarks === 1 ? 'mark' : 'marks'}
+                          </p>
+                          {q.learningObjective && (
+                            <p className="text-ink-subtle break-words">
+                              Objective: {q.learningObjective}
+                            </p>
+                          )}
+                        </div>
 
-                  <p className="text-sm sm:text-base font-medium text-ink leading-relaxed whitespace-pre-line">
-                    {q.questionText}
-                  </p>
-
-                  {q.format === 'MCQ' && q.options?.length > 0 && (
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      {q.options.map((opt) => {
-                        const isCorrectOpt = opt.id === q.correctAnswer;
-                        const isStudentChoice =
-                          isAnswered &&
-                          resp.submittedAnswer?.toUpperCase() === opt.id;
-                        return (
-                          <li
-                            key={opt.id}
-                            className={`px-3 py-2 rounded-lg border ${
-                              isCorrectOpt
-                                ? 'bg-sage border-border-sage font-semibold text-ink'
-                                : isStudentChoice
-                                  ? 'bg-coral-soft border-coral/30 text-coral'
-                                  : 'bg-canvas border-border text-ink-muted'
-                            }`}
-                          >
-                            <span className="font-semibold">{opt.id}.</span> {opt.text}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                    <div className="p-3.5 rounded-lg bg-surface-subtle border border-border space-y-1">
-                      <p className="text-xs font-semibold text-ink-muted">
-                        Your Submitted Answer
-                      </p>
-                      <p className="text-sm text-ink whitespace-pre-line leading-relaxed">
-                        {isAnswered ? resp.submittedAnswer : 'No answer submitted.'}
-                      </p>
-                    </div>
-
-                    <div className="p-3.5 rounded-lg bg-sage/60 border border-border-sage space-y-1">
-                      <p className="text-xs font-semibold text-forest-ink">
-                        Correct Answer
-                      </p>
-                      <p className="text-sm text-ink whitespace-pre-line leading-relaxed">
-                        {q.format === 'MCQ' && correctOptText
-                          ? `${q.correctAnswer}. ${correctOptText}`
-                          : q.correctAnswer}
-                      </p>
-                    </div>
-                  </div>
-
-                  {isAnswered && (
-                    <div className="space-y-2 pt-1 text-xs leading-relaxed">
-                      <p className="text-ink">
-                        <span className="font-semibold">Feedback:</span> {resp.feedback}
-                      </p>
-                      {resp.identifiedMistakeCategory &&
-                        resp.identifiedMistakeCategory !== 'None' && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-ink-muted">Mistake category:</span>
-                            <MistakeCategoryLabel
-                              category={resp.identifiedMistakeCategory}
-                            />
+                        {q.caseContext && (
+                          <div className="p-3.5 sm:p-4 rounded-lg bg-surface-subtle border border-border text-sm text-ink leading-relaxed break-words whitespace-pre-line">
+                            {q.caseContext}
                           </div>
                         )}
-                    </div>
-                  )}
 
-                  <div className="pt-3 border-t border-border space-y-2">
-                    <p className="text-xs font-semibold text-ink">
-                      Step-by-Step Solution & Explanation
-                    </p>
-                    <ol className="list-decimal list-inside space-y-1 text-xs sm:text-sm text-ink-muted leading-relaxed">
-                      {(q.solutionSteps || []).map((step, sIdx) => (
-                        <li key={sIdx}>{step}</li>
-                      ))}
-                    </ol>
-                    <p className="text-xs text-ink leading-relaxed pt-1">
-                      <span className="font-semibold">Key Takeaway:</span> {q.explanation}
-                    </p>
+                        <p className="text-sm sm:text-base font-medium text-ink leading-relaxed whitespace-pre-line break-words">
+                          {q.questionText}
+                        </p>
+
+                        {q.format === 'MCQ' && q.options?.length > 0 && (
+                          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            {q.options.map((opt) => {
+                              const isCorrectOpt = opt.id === q.correctAnswer;
+                              const isStudentChoice =
+                                isAnswered &&
+                                resp.submittedAnswer?.toUpperCase() === opt.id;
+                              return (
+                                <li
+                                  key={opt.id}
+                                  className={`px-3 py-2.5 rounded-lg border break-words ${
+                                    isCorrectOpt
+                                      ? 'bg-sage border-border-sage font-semibold text-ink'
+                                      : isStudentChoice
+                                        ? 'bg-coral-soft border-coral/30 text-coral'
+                                        : 'bg-canvas border-border text-ink-muted'
+                                  }`}
+                                >
+                                  <span className="font-semibold">{opt.id}.</span>{' '}
+                                  {opt.text}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+                          <div className="p-3.5 rounded-lg bg-surface-subtle border border-border space-y-1 min-w-0">
+                            <p className="text-xs font-semibold text-ink-muted">
+                              Your Submitted Answer
+                            </p>
+                            <p className="text-sm text-ink whitespace-pre-line break-words leading-relaxed">
+                              {isAnswered
+                                ? resp.submittedAnswer
+                                : 'No answer submitted.'}
+                            </p>
+                          </div>
+
+                          <div className="p-3.5 rounded-lg bg-sage/60 border border-border-sage space-y-1 min-w-0">
+                            <p className="text-xs font-semibold text-forest-ink">
+                              Correct Answer
+                            </p>
+                            <p className="text-sm text-ink whitespace-pre-line break-words leading-relaxed">
+                              {q.format === 'MCQ' && correctOptText
+                                ? `${q.correctAnswer}. ${correctOptText}`
+                                : q.correctAnswer}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isAnswered && (
+                          <div className="space-y-3">
+                            {resp.feedback && (
+                              <p className="text-xs sm:text-sm text-ink leading-relaxed break-words">
+                                <span className="font-semibold">Feedback:</span>{' '}
+                                {resp.feedback}
+                              </p>
+                            )}
+
+                            {(resp.whatWasRight || resp.whatNeedsCorrection) && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                {resp.whatWasRight && (
+                                  <div className="p-3 rounded-lg bg-surface-subtle border border-border space-y-1 min-w-0">
+                                    <p className="font-semibold text-forest-ink">
+                                      What you got right
+                                    </p>
+                                    <p className="text-ink-muted leading-relaxed break-words">
+                                      {resp.whatWasRight}
+                                    </p>
+                                  </div>
+                                )}
+                                {resp.whatNeedsCorrection && (
+                                  <div className="p-3 rounded-lg bg-surface-subtle border border-border space-y-1 min-w-0">
+                                    <p className="font-semibold text-amber">
+                                      What needs correction
+                                    </p>
+                                    <p className="text-ink-muted leading-relaxed break-words">
+                                      {resp.whatNeedsCorrection}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {resp.identifiedMistakeCategory &&
+                              resp.identifiedMistakeCategory !== 'None' && (
+                                <div className="flex flex-wrap items-center gap-2 text-xs">
+                                  <span className="text-ink-muted">Mistake category:</span>
+                                  <MistakeCategoryLabel
+                                    category={resp.identifiedMistakeCategory}
+                                  />
+                                </div>
+                              )}
+                          </div>
+                        )}
+
+                        {((q.solutionSteps && q.solutionSteps.length > 0) ||
+                          q.explanation ||
+                          (q.format !== 'MCQ' && q.markingRubric?.length > 0)) && (
+                          <div className="pt-3 border-t border-border space-y-2.5">
+                            {q.solutionSteps?.length > 0 && (
+                              <div className="space-y-1.5">
+                                <p className="text-xs font-semibold text-ink">
+                                  Worked Solution
+                                </p>
+                                <ol className="list-decimal list-inside space-y-1 text-xs sm:text-sm text-ink-muted leading-relaxed break-words">
+                                  {q.solutionSteps.map((step, sIdx) => (
+                                    <li key={sIdx} className="break-words">
+                                      {step}
+                                    </li>
+                                  ))}
+                                </ol>
+                              </div>
+                            )}
+
+                            {q.explanation && (
+                              <p className="text-xs sm:text-sm text-ink leading-relaxed break-words">
+                                <span className="font-semibold">Marking Explanation:</span>{' '}
+                                {q.explanation}
+                              </p>
+                            )}
+
+                            {q.format !== 'MCQ' && q.markingRubric?.length > 0 && (
+                              <div className="pt-2 border-t border-border space-y-1.5">
+                                <p className="text-xs font-semibold text-ink-muted">
+                                  CBSE Marking Rubric
+                                </p>
+                                <ul className="space-y-1 text-xs text-ink-muted">
+                                  {q.markingRubric.map((r, rIdx) => (
+                                    <li
+                                      key={rIdx}
+                                      className="flex items-baseline justify-between gap-3"
+                                    >
+                                      <span className="break-words min-w-0">
+                                        {r.criterion}
+                                      </span>
+                                      <span className="font-semibold text-ink tabular-nums shrink-0">
+                                        {r.marks} {r.marks === 1 ? 'mark' : 'marks'}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </article>
               );
@@ -618,13 +773,13 @@ export default function PracticeSessionPage() {
     metrics.totalQuestions > 0 && metrics.answeredCount === metrics.totalQuestions;
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <div className="space-y-5 sm:space-y-6 max-w-3xl mx-auto min-w-0">
       {/* Top Bar */}
-      <header className="space-y-4 border-b border-border pb-5">
+      <header className="space-y-4 border-b border-border pb-4 sm:pb-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/app/practice"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+            className="inline-flex items-center gap-1.5 min-h-[36px] text-xs font-medium text-ink-muted hover:text-ink"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back to Smart Practice</span>
@@ -639,7 +794,7 @@ export default function PracticeSessionPage() {
                 setShowEndConfirm(true);
               }
             }}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>
               {allAnswered ? 'Complete & View Summary' : 'End / Pause Session'}
@@ -647,18 +802,18 @@ export default function PracticeSessionPage() {
           </button>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-ink">
+        <div className="space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+            <div className="min-w-0 space-y-0.5">
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-ink break-words">
                 {session.subject} · {session.personalizationLabel || 'Smart Practice'}
               </h1>
-              <p className="text-xs text-ink-muted mt-0.5">
+              <p className="text-xs text-ink-muted leading-relaxed break-words">
                 {(session.chapters || []).join(' · ')}
               </p>
             </div>
 
-            <div className="text-right tabular-nums">
+            <div className="sm:text-right tabular-nums shrink-0 flex sm:block items-baseline justify-between gap-3 pt-1 sm:pt-0">
               <p className="text-sm font-semibold text-ink">
                 Question {currentIndex + 1} of {metrics.totalQuestions}
               </p>
@@ -681,7 +836,7 @@ export default function PracticeSessionPage() {
         <div
           role="navigation"
           aria-label="Question navigation"
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex flex-wrap items-center gap-2"
         >
           {questions.map((q, idx) => {
             const resp = responses[q.id];
@@ -697,7 +852,7 @@ export default function PracticeSessionPage() {
                   setSaveStatusNote('');
                 }}
                 aria-label={`Question ${idx + 1}${answered ? ', answered' : ''}`}
-                className={`min-w-[36px] h-9 px-2.5 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                className={`min-w-[40px] h-10 px-2.5 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-forest text-on-forest border-forest'
                     : answered
@@ -717,11 +872,11 @@ export default function PracticeSessionPage() {
         <section
           role="dialog"
           aria-label="End incomplete practice session"
-          className="bg-surface border border-border rounded-[12px] p-5 space-y-4 shadow-xs"
+          className="bg-surface border border-border rounded-[12px] p-4 sm:p-5 space-y-4 shadow-xs"
         >
           <div className="flex items-start gap-3">
             <Clock className="w-5 h-5 text-amber shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1">
+            <div className="space-y-1 min-w-0">
               <h2 className="font-display text-base font-semibold text-ink">
                 Leave or finish this incomplete session?
               </h2>
@@ -739,14 +894,14 @@ export default function PracticeSessionPage() {
             <button
               type="button"
               onClick={() => setShowEndConfirm(false)}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border bg-surface-subtle text-xs font-semibold text-ink cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border bg-surface-subtle text-xs font-semibold text-ink cursor-pointer"
             >
               Keep Practicing
             </button>
             <button
               type="button"
               onClick={() => navigate('/app/practice')}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-sage hover:bg-sage-strong border border-border-sage text-xs font-semibold text-forest-ink cursor-pointer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-sage hover:bg-sage-strong border border-border-sage text-xs font-semibold text-forest-ink cursor-pointer"
             >
               Save & Pause for Later
             </button>
@@ -754,7 +909,7 @@ export default function PracticeSessionPage() {
               type="button"
               disabled={completingSession}
               onClick={handleCompleteSession}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-xs font-semibold cursor-pointer disabled:opacity-60"
             >
               {completingSession ? 'Completing...' : 'End & Mark Completed'}
             </button>
@@ -764,37 +919,39 @@ export default function PracticeSessionPage() {
 
       {/* Active Question Card */}
       {currentQuestion && (
-        <section className="bg-surface border border-border rounded-[12px] p-6 space-y-6">
+        <section className="bg-surface border border-border rounded-[12px] p-4 sm:p-6 space-y-5 min-w-0">
           {/* Unboxed Question Metadata */}
-          <div className="space-y-1 border-b border-border pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-              <span>
+          <div className="space-y-1.5 border-b border-border pb-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-ink-muted">
+              <span className="break-words min-w-0">
                 {currentQuestion.format} · {currentQuestion.difficulty} ·{' '}
                 {currentQuestion.chapter}
               </span>
-              <span className="font-semibold text-ink tabular-nums">
+              <span className="font-semibold text-ink tabular-nums shrink-0">
                 {currentQuestion.maxMarks}{' '}
                 {currentQuestion.maxMarks === 1 ? 'mark' : 'marks'}
               </span>
             </div>
-            <p className="text-xs text-ink-subtle">
-              Focus: {currentQuestion.learningObjective}
-            </p>
+            {currentQuestion.learningObjective && (
+              <p className="text-xs text-ink-subtle leading-relaxed break-words">
+                Focus: {currentQuestion.learningObjective}
+              </p>
+            )}
           </div>
 
           {currentQuestion.caseContext && (
-            <div className="p-4 rounded-lg bg-surface-subtle border border-border space-y-1.5">
+            <div className="p-3.5 sm:p-4 rounded-lg bg-surface-subtle border border-border space-y-1.5">
               <p className="text-xs font-semibold text-ink-muted">
                 Case / Source Context
               </p>
-              <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-ink leading-relaxed whitespace-pre-line break-words">
                 {currentQuestion.caseContext}
               </p>
             </div>
           )}
 
           <div className="space-y-4">
-            <h2 className="text-base sm:text-lg font-semibold text-ink leading-relaxed whitespace-pre-line">
+            <h2 className="text-base sm:text-lg font-semibold text-ink leading-relaxed whitespace-pre-line break-words">
               {currentQuestion.questionText}
             </h2>
 
@@ -824,7 +981,7 @@ export default function PracticeSessionPage() {
                         aria-checked={isSelected}
                         disabled={Boolean(currentResponse?.evaluated) || submittingAnswer}
                         onClick={() => setDraftForCurrent(opt.id)}
-                        className={`w-full text-left flex items-start gap-3 min-h-[46px] px-4 py-3 rounded-lg border text-sm transition-colors ${
+                        className={`w-full text-left flex items-start gap-3 min-h-[48px] px-3.5 sm:px-4 py-3 rounded-lg border text-sm transition-colors ${
                           currentResponse?.evaluated
                             ? isCorrectOpt
                               ? 'bg-sage border-border-sage text-ink font-medium'
@@ -845,16 +1002,18 @@ export default function PracticeSessionPage() {
                         >
                           {opt.id}
                         </span>
-                        <span className="leading-relaxed">{opt.text}</span>
+                        <span className="leading-relaxed break-words min-w-0">
+                          {opt.text}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               ) : currentQuestion.format === 'Numerical' ? (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="numerical-answer"
-                    className="block text-xs font-medium text-ink-muted"
+                    className="block text-xs font-medium text-ink-muted leading-relaxed"
                   >
                     Enter your numerical answer (include units if asked; equivalent decimals or fractions are accepted)
                   </label>
@@ -873,10 +1032,10 @@ export default function PracticeSessionPage() {
                   />
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label
                     htmlFor="subjective-answer"
-                    className="block text-xs font-medium text-ink-muted"
+                    className="block text-xs font-medium text-ink-muted leading-relaxed"
                   >
                     Write your complete step-by-step response ({currentQuestion.maxMarks}{' '}
                     {currentQuestion.maxMarks === 1 ? 'mark' : 'marks'})
@@ -904,7 +1063,7 @@ export default function PracticeSessionPage() {
                 >
                   <div className="flex items-start gap-2">
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>{actionError}</span>
+                    <span className="break-words min-w-0">{actionError}</span>
                   </div>
                   {pendingSaveRetry && (
                     <button
@@ -928,7 +1087,7 @@ export default function PracticeSessionPage() {
                   <button
                     type="submit"
                     disabled={submittingAnswer || !String(currentDraft || '').trim()}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                   >
                     <span>
                       {submittingAnswer ? 'Evaluating Answer...' : 'Submit Answer'}
@@ -957,30 +1116,30 @@ export default function PracticeSessionPage() {
                     )}
                 </div>
 
-                <p className="text-sm text-ink leading-relaxed">
+                <p className="text-sm text-ink leading-relaxed break-words">
                   {currentResponse.feedback}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
-                  <div className="p-3 rounded-lg bg-surface border border-border space-y-1">
+                  <div className="p-3 rounded-lg bg-surface border border-border space-y-1 min-w-0">
                     <p className="font-semibold text-forest-ink">What you got right</p>
-                    <p className="text-ink-muted leading-relaxed">
+                    <p className="text-ink-muted leading-relaxed break-words">
                       {currentResponse.whatWasRight}
                     </p>
                   </div>
-                  <div className="p-3 rounded-lg bg-surface border border-border space-y-1">
+                  <div className="p-3 rounded-lg bg-surface border border-border space-y-1 min-w-0">
                     <p className="font-semibold text-amber">What needs correction</p>
-                    <p className="text-ink-muted leading-relaxed">
+                    <p className="text-ink-muted leading-relaxed break-words">
                       {currentResponse.whatNeedsCorrection}
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="p-4 rounded-lg bg-surface-subtle border border-border space-y-1">
+              <div className="space-y-3.5">
+                <div className="p-3.5 sm:p-4 rounded-lg bg-surface-subtle border border-border space-y-1">
                   <p className="text-xs font-semibold text-ink-muted">Correct Answer</p>
-                  <p className="text-sm font-semibold text-ink whitespace-pre-line">
+                  <p className="text-sm font-semibold text-ink whitespace-pre-line break-words">
                     {currentQuestion.format === 'MCQ'
                       ? `${currentQuestion.correctAnswer}. ${
                           (currentQuestion.options || []).find(
@@ -995,14 +1154,16 @@ export default function PracticeSessionPage() {
                   <p className="text-xs font-semibold text-ink">
                     Step-by-Step Solution
                   </p>
-                  <ol className="list-decimal list-inside space-y-1.5 text-sm text-ink-muted leading-relaxed">
+                  <ol className="list-decimal list-inside space-y-1.5 text-sm text-ink-muted leading-relaxed break-words">
                     {(currentQuestion.solutionSteps || []).map((step, sIdx) => (
-                      <li key={sIdx}>{step}</li>
+                      <li key={sIdx} className="break-words">
+                        {step}
+                      </li>
                     ))}
                   </ol>
                 </div>
 
-                <p className="text-xs sm:text-sm text-ink leading-relaxed">
+                <p className="text-xs sm:text-sm text-ink leading-relaxed break-words">
                   <span className="font-semibold">Explanation:</span>{' '}
                   {currentQuestion.explanation}
                 </p>
@@ -1019,7 +1180,7 @@ export default function PracticeSessionPage() {
                             key={rIdx}
                             className="flex items-baseline justify-between gap-4"
                           >
-                            <span>{r.criterion}</span>
+                            <span className="break-words min-w-0">{r.criterion}</span>
                             <span className="font-semibold text-ink tabular-nums shrink-0">
                               {r.marks} {r.marks === 1 ? 'mark' : 'marks'}
                             </span>
@@ -1042,7 +1203,7 @@ export default function PracticeSessionPage() {
                 setActionError('');
                 setSaveStatusNote('');
               }}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               <span>Previous</span>
@@ -1056,7 +1217,7 @@ export default function PracticeSessionPage() {
                   setActionError('');
                   setSaveStatusNote('');
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -1072,7 +1233,7 @@ export default function PracticeSessionPage() {
                     setShowEndConfirm(true);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
               >
                 <span>
                   {completingSession

@@ -151,6 +151,45 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const changeAccountPassword = async (currentPassword, newPassword) => {
+    const { auth, authMod } = await getFirebaseServices();
+    const currentUser = auth.currentUser;
+    if (!currentUser || !currentUser.email) {
+      throw new Error('You must be signed in with an email/password account to change your password.');
+    }
+
+    const hasPasswordProvider = (currentUser.providerData || []).some(
+      (p) => p?.providerId === 'password'
+    );
+    if (!hasPasswordProvider) {
+      throw new Error('Password change is only available for email/password accounts.');
+    }
+
+    try {
+      const credential = authMod.EmailAuthProvider.credential(
+        currentUser.email,
+        currentPassword
+      );
+      await authMod.reauthenticateWithCredential(currentUser, credential);
+      await authMod.updatePassword(currentUser, newPassword);
+    } catch (err) {
+      const code = err?.code || '';
+      if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+        throw new Error('Current password is incorrect.');
+      }
+      if (code === 'auth/weak-password') {
+        throw new Error('New password should be at least 6 characters long.');
+      }
+      if (code === 'auth/requires-recent-login') {
+        throw new Error('Please sign out and sign back in, then try changing your password again.');
+      }
+      if (code === 'auth/too-many-requests') {
+        throw new Error('Too many attempts. Please wait a moment and try again.');
+      }
+      throw new Error(mapAuthError(err));
+    }
+  };
+
   const signOutUser = async () => {
     setAuthError('');
     try {
@@ -181,6 +220,7 @@ export function AuthProvider({ children }) {
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,
+        changeAccountPassword,
         signOutUser,
       }}
     >

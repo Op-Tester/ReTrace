@@ -1,4 +1,11 @@
-import { ArrowLeft, Check, Info, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  Info,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -86,6 +93,7 @@ export default function AddTestPage() {
   const [chapterInputNotice, setChapterInputNotice] = useState('');
   const [takeaway, setTakeaway] = useState('');
   const [mistakes, setMistakes] = useState([createEmptyMistake(0)]);
+  const [showAdditionalDetails, setShowAdditionalDetails] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -137,6 +145,12 @@ export default function AddTestPage() {
           })
         : [createEmptyMistake(0)];
 
+    const hasDuration =
+      existingTest.durationMins !== undefined &&
+      existingTest.durationMins !== null &&
+      existingTest.durationMins !== '';
+    const hasTakeaway = Boolean(existingTest.takeaway?.trim());
+
     setTitle(existingTest.title || '');
     setSubject(existingTest.subject || '');
     setType(existingTest.type || '');
@@ -152,14 +166,11 @@ export default function AddTestPage() {
         ? String(existingTest.maxMarks)
         : ''
     );
-    setDurationMins(
-      existingTest.durationMins !== undefined && existingTest.durationMins !== null
-        ? String(existingTest.durationMins)
-        : ''
-    );
+    setDurationMins(hasDuration ? String(existingTest.durationMins) : '');
     setChaptersTested(hydratedChapters);
     setTakeaway(existingTest.takeaway || '');
     setMistakes(hydratedMistakes);
+    setShowAdditionalDetails(hasDuration || hasTakeaway);
     setFormError('');
   }, [isEditMode, existingTest, activeProfile?.classLevel]);
 
@@ -180,7 +191,6 @@ export default function AddTestPage() {
     );
   }, [subject, activeProfile?.classLevel]);
 
-  // Combine catalogue chapters with any custom chapters currently selected
   const availableChaptersForSelection = useMemo(() => {
     return deduplicateChapters(
       [...catalogueChapters, ...chaptersTested],
@@ -215,7 +225,6 @@ export default function AddTestPage() {
         ? prev.filter((item) => item.toLowerCase() !== key)
         : deduplicateChapters([...prev, normalized], catalogueChapters);
 
-      // If removed from chaptersTested, clear matching mistake dropdown selections
       if (exists) {
         setMistakes((mPrev) =>
           mPrev.map((row) =>
@@ -315,7 +324,7 @@ export default function AddTestPage() {
     setFormError('');
 
     if (!title.trim()) {
-      setFormError('Please enter an assessment title.');
+      setFormError('Please enter a test title.');
       return;
     }
     if (!subject) {
@@ -323,7 +332,7 @@ export default function AddTestPage() {
       return;
     }
     if (!type) {
-      setFormError('Please select an assessment type.');
+      setFormError('Please select a test type.');
       return;
     }
     const dateValidationError = validateTestDate(date);
@@ -333,7 +342,7 @@ export default function AddTestPage() {
       return;
     }
     if (!hasScoredValue || !Number.isFinite(numericScored) || numericScored < 0) {
-      setFormError('Please enter valid marks obtained (0 or greater).');
+      setFormError('Please enter valid marks scored (0 or greater).');
       return;
     }
     if (!hasMaxValue || !Number.isFinite(numericMax) || numericMax <= 0) {
@@ -341,7 +350,7 @@ export default function AddTestPage() {
       return;
     }
     if (numericScored > numericMax) {
-      setFormError('Marks obtained cannot exceed maximum marks.');
+      setFormError('Marks scored cannot exceed maximum marks.');
       return;
     }
     if (
@@ -349,6 +358,7 @@ export default function AddTestPage() {
       (!Number.isFinite(Number(durationMins)) || Number(durationMins) <= 0)
     ) {
       setFormError('Duration must be a positive number of minutes.');
+      setShowAdditionalDetails(true);
       return;
     }
 
@@ -413,7 +423,6 @@ export default function AddTestPage() {
       return;
     }
 
-    // Keep chaptersTested consistent if a custom chapter was entered in the mistake log
     const finalChaptersTested = deduplicateChapters(
       [
         ...normalizedChaptersTested,
@@ -481,7 +490,7 @@ export default function AddTestPage() {
   return (
     <div className="space-y-6">
       {/* Breadcrumb & Header */}
-      <div className="space-y-3 border-b border-border pb-6">
+      <header className="space-y-3 border-b border-border pb-5">
         <Link
           to={isEditMode ? `/app/tests/${testId}` : '/app/tests'}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink"
@@ -496,25 +505,29 @@ export default function AddTestPage() {
           </h1>
           <p className="text-sm text-ink-muted">
             {user
-              ? `Subjects and chapters follow your Class ${activeProfile?.classLevel} ${activeProfile?.board || 'CBSE'} profile.`
-              : 'Log your score, chapters covered, and missed questions to spot recurring mistake patterns.'}
+              ? `Class ${activeProfile?.classLevel} ${activeProfile?.board || 'CBSE'} · Required fields are marked with *.`
+              : 'Record your score, chapters covered, and optional mistakes.'}
           </p>
         </div>
-      </div>
+      </header>
 
-      <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+      >
         {/* Left Form Column */}
         <div className="lg:col-span-8 space-y-6">
-          {/* Test Details */}
-          <section className="bg-surface border border-border rounded-[12px] p-6 space-y-5">
+          {/* A. Test Details */}
+          <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-4">
             <h2 className="font-display text-base font-semibold text-ink">
-              Test Details
+              A. Test Details
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2 space-y-1.5">
                 <label htmlFor="test-title" className="block text-sm font-medium text-ink">
-                  Assessment title
+                  Test title <span className="text-coral">*</span>
                 </label>
                 <input
                   id="test-title"
@@ -530,7 +543,7 @@ export default function AddTestPage() {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor="test-subject" className="block text-sm font-medium text-ink">
-                    Subject
+                    Subject <span className="text-coral">*</span>
                   </label>
                   <Link
                     to="/app/profile"
@@ -559,7 +572,7 @@ export default function AddTestPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="test-type" className="block text-sm font-medium text-ink">
-                  Assessment type
+                  Test type <span className="text-coral">*</span>
                 </label>
                 <select
                   id="test-type"
@@ -579,9 +592,9 @@ export default function AddTestPage() {
                 </select>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="sm:col-span-2 space-y-1.5">
                 <label htmlFor="test-date" className="block text-sm font-medium text-ink">
-                  Date taken
+                  Date <span className="text-coral">*</span>
                 </label>
                 <input
                   id="test-date"
@@ -592,7 +605,7 @@ export default function AddTestPage() {
                   aria-invalid={Boolean(dateError)}
                   onChange={(e) => handleDateChange(e.target.value)}
                   onBlur={() => setDateError(validateTestDate(date))}
-                  className={`w-full min-h-[42px] px-3.5 py-2 rounded-lg border bg-canvas text-sm tabular-nums focus:outline-none ${
+                  className={`w-full sm:max-w-xs min-h-[42px] px-3.5 py-2 rounded-lg border bg-canvas text-sm tabular-nums focus:outline-none ${
                     dateError
                       ? 'border-coral focus:border-coral text-ink'
                       : `border-border focus:border-forest ${
@@ -606,26 +619,19 @@ export default function AddTestPage() {
                   </p>
                 )}
               </div>
+            </div>
+          </section>
 
-              <div className="space-y-1.5">
-                <label htmlFor="test-duration" className="block text-sm font-medium text-ink">
-                  Duration (minutes, optional)
-                </label>
-                <input
-                  id="test-duration"
-                  type="number"
-                  min="1"
-                  max="600"
-                  value={durationMins}
-                  onChange={(e) => setDurationMins(e.target.value)}
-                  placeholder="e.g., 180"
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
-                />
-              </div>
+          {/* B. Test Result */}
+          <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-5">
+            <h2 className="font-display text-base font-semibold text-ink">
+              B. Test Result
+            </h2>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="marks-scored" className="block text-sm font-medium text-ink">
-                  Marks obtained
+                  Marks scored <span className="text-coral">*</span>
                 </label>
                 <input
                   id="marks-scored"
@@ -642,7 +648,7 @@ export default function AddTestPage() {
 
               <div className="space-y-1.5">
                 <label htmlFor="max-marks" className="block text-sm font-medium text-ink">
-                  Maximum marks
+                  Maximum marks <span className="text-coral">*</span>
                 </label>
                 <input
                   id="max-marks"
@@ -657,72 +663,58 @@ export default function AddTestPage() {
                 />
               </div>
             </div>
-          </section>
 
-          {/* Chapters Covered (Required Multi-Select) */}
-          <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-base font-semibold text-ink">
-                  Chapters Covered <span className="text-coral">*</span>
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  Select every chapter included in this assessment. Needed to track syllabus coverage and recurring weak areas.
-                </p>
-              </div>
-              {chaptersTested.length > 0 && (
-                <span className="text-xs font-semibold text-forest-ink tabular-nums">
-                  {chaptersTested.length}{' '}
-                  {chaptersTested.length === 1 ? 'chapter' : 'chapters'} selected
+            <div className="pt-4 border-t border-border space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-medium text-ink">
+                  Chapters covered <span className="text-coral">*</span>
                 </span>
-              )}
-            </div>
+                {chaptersTested.length > 0 && (
+                  <span className="text-xs font-semibold text-forest-ink tabular-nums">
+                    {chaptersTested.length}{' '}
+                    {chaptersTested.length === 1 ? 'chapter' : 'chapters'} selected
+                  </span>
+                )}
+              </div>
 
-            {!subject ? (
-              <p className="px-4 py-3 rounded-lg bg-surface-subtle border border-border text-xs text-ink-muted">
-                Select a subject above to load its CBSE chapter list.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                <div
-                  role="group"
-                  aria-label="Chapters covered in this test"
-                  className="flex flex-wrap gap-2"
-                >
-                  {availableChaptersForSelection.map((chapter) => {
-                    const selected = selectedChapterKeys.has(
-                      chapter.toLowerCase()
-                    );
-                    return (
-                      <button
-                        key={chapter}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleChapterCovered(chapter)}
-                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                          selected
-                            ? 'bg-forest text-on-forest border-forest'
-                            : 'bg-canvas text-ink border-border hover:bg-surface-subtle'
-                        }`}
-                      >
-                        {selected && (
-                          <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{chapter}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Add custom chapter */}
-                <div className="pt-2 border-t border-border space-y-2">
-                  <label
-                    htmlFor="custom-chapter-input"
-                    className="block text-xs font-medium text-ink-muted"
+              {!subject ? (
+                <p className="px-4 py-3 rounded-lg bg-surface-subtle border border-border text-xs text-ink-muted">
+                  Select a subject above to choose chapters covered in this test.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div
+                    role="group"
+                    aria-label="Chapters covered in this test"
+                    className="flex flex-wrap gap-2"
                   >
-                    Chapter missing from the list? Add a custom chapter
-                  </label>
-                  <div className="flex flex-col sm:flex-row gap-2">
+                    {availableChaptersForSelection.map((chapter) => {
+                      const selected = selectedChapterKeys.has(
+                        chapter.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={chapter}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleChapterCovered(chapter)}
+                          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-medium text-left whitespace-normal break-words transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-forest text-on-forest border-forest'
+                              : 'bg-canvas text-ink border-border hover:bg-surface-subtle'
+                          }`}
+                        >
+                          {selected && (
+                            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{chapter}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Add custom chapter */}
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
                     <input
                       id="custom-chapter-input"
                       type="text"
@@ -737,13 +729,14 @@ export default function AddTestPage() {
                           handleAddCustomChapter();
                         }
                       }}
-                      placeholder="e.g., Dual Nature of Radiation"
-                      className="flex-1 min-h-[38px] px-3.5 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                      placeholder="Add custom chapter if not listed"
+                      aria-label="Custom chapter name"
+                      className="flex-1 min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomChapter}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-1.5 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Add chapter</span>
@@ -753,28 +746,28 @@ export default function AddTestPage() {
                     <p className="text-xs text-amber">{chapterInputNotice}</p>
                   )}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </section>
 
-          {/* Mistake Entries */}
-          <section className="bg-surface border border-border rounded-[12px] p-6 space-y-5">
-            <div className="flex items-center justify-between gap-4">
+          {/* C. Mistake Log */}
+          <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-semibold text-ink">
-                  Mistake Log
+                  C. Mistake Log <span className="text-xs font-normal text-ink-muted">(optional)</span>
                 </h2>
                 <p className="text-xs text-ink-muted">
-                  Optionally break down lost marks by chapter, question format, and mistake cause.
+                  Break down lost marks by question, chapter, and mistake cause.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={addMistakeRow}
-                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-xs font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Add question</span>
+                <span>Add mistake</span>
               </button>
             </div>
 
@@ -786,7 +779,7 @@ export default function AddTestPage() {
                 <Info className="w-4 h-4 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
                 <p className="leading-relaxed">
                   You lost <span className="font-semibold tabular-nums">{totalLost}</span>{' '}
-                  {totalLost === 1 ? 'mark' : 'marks'} in this test. Logging missed questions below helps pinpoint recurring weak chapters, though you can still save without them.
+                  {totalLost === 1 ? 'mark' : 'marks'} in this test. Logging missed questions helps surface weak chapters, or you can save directly without entries.
                 </p>
               </div>
             )}
@@ -805,7 +798,7 @@ export default function AddTestPage() {
                         <button
                           type="button"
                           onClick={() => removeMistakeRow(entry.id)}
-                          className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-coral cursor-pointer"
+                          className="inline-flex items-center gap-1 min-h-[34px] px-2 text-xs text-ink-muted hover:text-coral cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Remove</span>
@@ -814,9 +807,9 @@ export default function AddTestPage() {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                      <div className="sm:col-span-2 space-y-1">
+                      <div className="sm:col-span-3 space-y-1">
                         <label className="block text-xs font-medium text-ink-muted">
-                          Question
+                          Question #
                         </label>
                         <input
                           type="text"
@@ -825,20 +818,20 @@ export default function AddTestPage() {
                             updateMistake(entry.id, 'questionNo', e.target.value)
                           }
                           placeholder="e.g., Q14"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
+                          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                         />
                       </div>
 
-                      <div className="sm:col-span-4 space-y-1">
+                      <div className="sm:col-span-5 space-y-1">
                         <label className="block text-xs font-medium text-ink-muted">
-                          Chapter / Topic
+                          Chapter
                         </label>
                         <select
                           value={entry.chapter}
                           onChange={(e) =>
                             updateMistake(entry.id, 'chapter', e.target.value)
                           }
-                          className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                          className={`w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
                             entry.chapter ? 'text-ink' : 'text-ink-subtle'
                           }`}
                         >
@@ -846,7 +839,7 @@ export default function AddTestPage() {
                             {chaptersTested.length
                               ? 'Select covered chapter'
                               : subject
-                              ? 'Select chapters above or add custom'
+                              ? 'Select chapters above or custom'
                               : 'Select subject first'}
                           </option>
                           {chaptersTested.map((chap) => (
@@ -862,29 +855,7 @@ export default function AddTestPage() {
 
                       <div className="sm:col-span-4 space-y-1">
                         <label className="block text-xs font-medium text-ink-muted">
-                          Mistake Category
-                        </label>
-                        <select
-                          value={entry.category}
-                          onChange={(e) =>
-                            updateMistake(entry.id, 'category', e.target.value)
-                          }
-                          className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
-                            entry.category ? 'text-ink' : 'text-ink-subtle'
-                          }`}
-                        >
-                          <option value="">Select mistake type</option>
-                          {MISTAKE_CATEGORIES.map((cat) => (
-                            <option key={cat} value={cat} className="text-ink">
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="sm:col-span-2 space-y-1">
-                        <label className="block text-xs font-medium text-ink-muted">
-                          Marks Lost
+                          Marks lost
                         </label>
                         <input
                           type="number"
@@ -895,12 +866,12 @@ export default function AddTestPage() {
                             updateMistake(entry.id, 'marksLost', e.target.value)
                           }
                           placeholder="e.g., 2"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
+                          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
                         />
                       </div>
 
                       {isCustom && (
-                        <div className="sm:col-span-6 space-y-1">
+                        <div className="sm:col-span-12 space-y-1">
                           <label className="block text-xs font-medium text-ink-muted">
                             Custom chapter name
                           </label>
@@ -911,21 +882,43 @@ export default function AddTestPage() {
                               updateMistake(entry.id, 'customChapter', e.target.value)
                             }
                             placeholder="Enter chapter name"
-                            className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                            className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                           />
                         </div>
                       )}
 
-                      <div className={isCustom ? 'sm:col-span-6 space-y-1' : 'sm:col-span-4 space-y-1'}>
+                      <div className="sm:col-span-6 space-y-1">
                         <label className="block text-xs font-medium text-ink-muted">
-                          Question Format (optional)
+                          Mistake category
+                        </label>
+                        <select
+                          value={entry.category}
+                          onChange={(e) =>
+                            updateMistake(entry.id, 'category', e.target.value)
+                          }
+                          className={`w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                            entry.category ? 'text-ink' : 'text-ink-subtle'
+                          }`}
+                        >
+                          <option value="">Select mistake category</option>
+                          {MISTAKE_CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat} className="text-ink">
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-6 space-y-1">
+                        <label className="block text-xs font-medium text-ink-muted">
+                          Question format (optional)
                         </label>
                         <select
                           value={entry.questionFormat}
                           onChange={(e) =>
                             updateMistake(entry.id, 'questionFormat', e.target.value)
                           }
-                          className={`w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
+                          className={`w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm focus:border-forest focus:outline-none ${
                             entry.questionFormat ? 'text-ink' : 'text-ink-subtle'
                           }`}
                         >
@@ -938,16 +931,16 @@ export default function AddTestPage() {
                         </select>
                       </div>
 
-                      <div className={isCustom ? 'sm:col-span-12 space-y-1' : 'sm:col-span-8 space-y-1'}>
+                      <div className="sm:col-span-12 space-y-1">
                         <label className="block text-xs font-medium text-ink-muted">
-                          What happened? (optional)
+                          Note (optional)
                         </label>
                         <input
                           type="text"
                           value={entry.note}
                           onChange={(e) => updateMistake(entry.id, 'note', e.target.value)}
                           placeholder="e.g., Forgot sign convention or misread a boundary condition"
-                          className="w-full min-h-[38px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
                         />
                       </div>
                     </div>
@@ -957,59 +950,108 @@ export default function AddTestPage() {
             </div>
           </section>
 
-          {/* Reflection Note */}
-          <section className="bg-surface border border-border rounded-[12px] p-6 space-y-3">
-            <label
-              htmlFor="test-takeaway"
-              className="block font-display text-base font-semibold text-ink"
+          {/* D. Additional Details (collapsible & optional) */}
+          <section className="bg-surface border border-border rounded-[12px] overflow-hidden">
+            <button
+              type="button"
+              id="additional-details-toggle"
+              aria-expanded={showAdditionalDetails}
+              aria-controls="additional-details-panel"
+              onClick={() => setShowAdditionalDetails((prev) => !prev)}
+              className="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-surface-subtle/60 transition-colors cursor-pointer"
             >
-              Course Correction Note (optional)
-            </label>
-            <textarea
-              id="test-takeaway"
-              rows={3}
-              value={takeaway}
-              onChange={(e) => setTakeaway(e.target.value)}
-              placeholder="Write one concrete adjustment for your next test in this subject..."
-              className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
-            />
+              <div className="space-y-0.5 min-w-0">
+                <h2 className="font-display text-base font-semibold text-ink">
+                  D. Additional Details{' '}
+                  <span className="text-xs font-normal text-ink-muted">(optional)</span>
+                </h2>
+                <p className="text-xs text-ink-muted">
+                  Duration and general reflection / takeaway
+                </p>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                  showAdditionalDetails ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+
+            {showAdditionalDetails && (
+              <div
+                id="additional-details-panel"
+                role="region"
+                aria-labelledby="additional-details-toggle"
+                className="px-5 sm:px-6 pb-5 pt-4 border-t border-border space-y-4"
+              >
+                <div className="space-y-1.5">
+                  <label htmlFor="test-duration" className="block text-sm font-medium text-ink">
+                    Duration (minutes, optional)
+                  </label>
+                  <input
+                    id="test-duration"
+                    type="number"
+                    min="1"
+                    max="600"
+                    value={durationMins}
+                    onChange={(e) => setDurationMins(e.target.value)}
+                    placeholder="e.g., 180"
+                    className="w-full sm:max-w-xs min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle tabular-nums focus:border-forest focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="test-takeaway" className="block text-sm font-medium text-ink">
+                    General reflection / takeaway (optional)
+                  </label>
+                  <textarea
+                    id="test-takeaway"
+                    rows={3}
+                    value={takeaway}
+                    onChange={(e) => setTakeaway(e.target.value)}
+                    placeholder="Write one concrete adjustment for your next test in this subject..."
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
         {/* Right Summary Panel */}
         <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-8">
-          <div className="bg-sage border border-border-sage rounded-[12px] p-6 space-y-5">
+          <div className="bg-sage border border-border-sage rounded-[12px] p-5 sm:p-6 space-y-5">
             <h2 className="font-display text-base font-semibold text-ink">
               Live Test Summary
             </h2>
 
             <dl className="space-y-3 text-sm">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <dt className="text-ink-muted">Chapters covered</dt>
                 <dd className="font-semibold text-ink tabular-nums">
                   {chaptersTested.length > 0 ? `${chaptersTested.length} selected` : '—'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <dt className="text-ink-muted">Score</dt>
                 <dd className="font-semibold text-ink tabular-nums">
                   {marksValidForSummary ? `${numericScored} / ${numericMax}` : '—'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <dt className="text-ink-muted">Accuracy</dt>
                 <dd className="font-semibold text-forest-ink tabular-nums">
                   {accuracyPreview !== null ? `${accuracyPreview}%` : '—'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <dt className="text-ink-muted">Total marks lost</dt>
                 <dd className="font-semibold text-ink tabular-nums">
                   {totalLost !== null ? totalLost : '—'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between border-t border-border-sage pt-3">
-                <dt className="text-ink-muted">Marks logged below</dt>
+              <div className="flex items-center justify-between gap-2 border-t border-border-sage pt-3">
+                <dt className="text-ink-muted">Marks logged</dt>
                 <dd className="font-semibold text-amber tabular-nums">
                   {loggedMistakeMarks > 0 ? loggedMistakeMarks : '—'}
                 </dd>

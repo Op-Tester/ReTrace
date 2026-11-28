@@ -1,7 +1,6 @@
 import {
-  Activity,
   CheckCircle2,
-  Database,
+  KeyRound,
   LogOut,
   Moon,
   Pencil,
@@ -23,13 +22,6 @@ import {
   getCurrentAcademicSession,
   getDefaultSubjectsForSetup,
 } from '../data/subjectCatalogue';
-import {
-  GEMINI_BACKEND_NAME,
-  GEMINI_MODEL_NAME,
-  runGeminiConnectionTest,
-} from '../lib/ai';
-import { getFirebasePublicMeta } from '../lib/firebase';
-import { runFirestoreReadWriteVerification } from '../lib/firebaseVerification';
 
 const CATEGORY_DESCRIPTIONS = {
   'Formula / Sign Slip':
@@ -44,12 +36,44 @@ const CATEGORY_DESCRIPTIONS = {
     'Ran short on time near the end of the paper, leaving steps incomplete or rushed.',
 };
 
+function getAuthMethodInfo(user) {
+  if (!user) {
+    return {
+      label: 'Demo preview (isolated)',
+      hasPasswordProvider: false,
+      hasGoogleProvider: false,
+    };
+  }
+
+  const providerIds = new Set(
+    (user.providerData || []).map((p) => p?.providerId).filter(Boolean)
+  );
+  const hasPasswordProvider = providerIds.has('password');
+  const hasGoogleProvider = providerIds.has('google.com');
+
+  let label = 'Signed in';
+  if (hasPasswordProvider && hasGoogleProvider) {
+    label = 'Both';
+  } else if (hasPasswordProvider) {
+    label = 'Email Sign In';
+  } else if (hasGoogleProvider) {
+    label = 'Google Sign In';
+  }
+
+  return {
+    label,
+    hasPasswordProvider,
+    hasGoogleProvider,
+  };
+}
+
 export default function ProfilePage() {
   const navigate = useNavigate();
-  const { user, signOutUser } = useAuth();
+  const { user, changeAccountPassword, signOutUser } = useAuth();
   const { activeProfile, savingProfile, updateAcademicProfile } = useProfile();
   const { theme, setTheme } = useTheme();
-  const firebaseMeta = getFirebasePublicMeta();
+
+  const authInfo = getAuthMethodInfo(user);
 
   const [editingAcademic, setEditingAcademic] = useState(false);
   const [editName, setEditName] = useState(activeProfile?.displayName || '');
@@ -62,10 +86,12 @@ export default function ProfilePage() {
   const [editError, setEditError] = useState('');
   const [editSuccess, setEditSuccess] = useState('');
 
-  const [verifying, setVerifying] = useState(false);
-  const [verificationResult, setVerificationResult] = useState(null);
-  const [testingGemini, setTestingGemini] = useState(false);
-  const [geminiResult, setGeminiResult] = useState(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordSuccess, setPasswordSuccess] = useState('');
 
   const sessionOptions = getAcademicSessionOptions();
 
@@ -124,7 +150,7 @@ export default function ProfilePage() {
       setEditingAcademic(false);
       setEditSuccess(
         user
-          ? 'Academic profile updated in Firestore.'
+          ? 'Academic profile updated.'
           : 'Demo profile updated for this session.'
       );
     } catch (err) {
@@ -132,24 +158,49 @@ export default function ProfilePage() {
     }
   };
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordError('');
+    setPasswordSuccess('');
+
+    if (!currentPassword) {
+      setPasswordError('Please enter your current password.');
+      return;
+    }
+    if (!newPassword) {
+      setPasswordError('Please enter a new password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordError('New password must be at least 6 characters long.');
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError('New password must be different from your current password.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+
+    setUpdatingPassword(true);
+    try {
+      await changeAccountPassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordSuccess('Your password has been updated.');
+    } catch (err) {
+      setPasswordError(err?.message || 'Unable to update your password.');
+    } finally {
+      setUpdatingPassword(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOutUser();
     navigate('/');
-  };
-
-  const handleVerifyFirestore = async () => {
-    setVerifying(true);
-    const result = await runFirestoreReadWriteVerification(user);
-    setVerificationResult(result);
-    setVerifying(false);
-  };
-
-  const handleTestGeminiConnection = async () => {
-    setTestingGemini(true);
-    setGeminiResult(null);
-    const result = await runGeminiConnectionTest();
-    setGeminiResult(result);
-    setTestingGemini(false);
   };
 
   const displayName = activeProfile?.displayName || user?.displayName || user?.email || 'Student';
@@ -161,9 +212,9 @@ export default function ProfilePage() {
   return (
     <div className="space-y-8 max-w-4xl">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-6">
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           <p className="text-xs font-medium text-ink-muted">Student Profile</p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-ink break-words">
             {displayName}
           </h1>
           <p className="text-sm text-ink-muted">{accountSubtitle}</p>
@@ -190,7 +241,7 @@ export default function ProfilePage() {
       )}
 
       {/* Academic Information View / Editor */}
-      <section className="bg-surface border border-border rounded-[12px] p-6 space-y-5">
+      <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-semibold text-ink">
@@ -358,43 +409,29 @@ export default function ProfilePage() {
       </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Account & Firebase Project Context */}
-        <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
+        {/* Account Details */}
+        <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-4">
           <h2 className="font-display text-base font-semibold text-ink">
-            Account & Connection
+            Account
           </h2>
           <dl className="space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4 py-1 border-b border-border">
-              <dt className="text-ink-muted">Mode</dt>
-              <dd className="font-medium text-ink">
-                {user ? 'Signed in' : 'Demo preview (isolated)'}
+            <div className="flex items-center justify-between gap-4 py-1.5 border-b border-border">
+              <dt className="text-ink-muted shrink-0">Mode</dt>
+              <dd className="font-medium text-ink text-right">
+                {authInfo.label}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-4 py-1 border-b border-border">
-              <dt className="text-ink-muted">Email</dt>
+            <div className="flex items-center justify-between gap-4 py-1.5">
+              <dt className="text-ink-muted shrink-0">Email</dt>
               <dd className="font-medium text-ink truncate">
                 {user?.email || activeProfile?.email || 'Demo session'}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-1 border-b border-border">
-              <dt className="text-ink-muted">Firebase Project</dt>
-              <dd className="font-medium text-forest-ink tabular-nums">
-                {firebaseMeta.projectId}
-              </dd>
-            </div>
-            <div className="flex items-center justify-between gap-4 py-1">
-              <dt className="text-ink-muted">App Check</dt>
-              <dd className="font-medium text-ink">
-                {firebaseMeta.appCheckConfigured
-                  ? 'reCAPTCHA Enterprise active'
-                  : 'Site key not set in .env'}
               </dd>
             </div>
           </dl>
         </section>
 
         {/* Theme Preference */}
-        <section className="bg-sage border border-border-sage rounded-[12px] p-6 space-y-4">
+        <section className="bg-sage border border-border-sage rounded-[12px] p-5 sm:p-6 space-y-4">
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-ink">
               Appearance
@@ -434,140 +471,130 @@ export default function ProfilePage() {
         </section>
       </div>
 
-      {/* Firestore Verification Panel */}
-      <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="font-display text-base font-semibold text-ink">
-              Firestore Connection Verification
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Writes and reads a sample check document under your authenticated user path in{' '}
-              <span className="font-medium text-ink">{firebaseMeta.projectId}</span>.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={verifying}
-            onClick={handleVerifyFirestore}
-            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
-          >
-            <Database className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{verifying ? 'Testing Firestore...' : 'Test Firestore Read / Write'}</span>
-          </button>
-        </div>
-
-        {verificationResult && (
-          <div
-            role="status"
-            className={`p-4 rounded-xl border text-sm flex items-start gap-3 ${
-              verificationResult.ok
-                ? 'bg-sage border-border-sage text-ink'
-                : 'bg-coral-soft border-coral/30 text-coral'
-            }`}
-          >
-            {verificationResult.ok ? (
-              <CheckCircle2 className="w-5 h-5 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
-            ) : (
-              <ShieldAlert className="w-5 h-5 text-coral shrink-0 mt-0.5" aria-hidden="true" />
-            )}
-            <div className="space-y-1">
-              <p className="font-semibold">{verificationResult.message}</p>
-              {verificationResult.docPath && (
-                <p className="text-xs text-ink-muted">
-                  Path: {verificationResult.docPath} · Nonce: {verificationResult.nonce}
-                </p>
-              )}
-              {verificationResult.code && (
-                <p className="text-xs">Firebase error code: {verificationResult.code}</p>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Developer-only Gemini AI Logic Diagnostic (hidden in production builds) */}
-      {import.meta.env.DEV && (
-        <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-baseline gap-2.5">
-                <h2 className="font-display text-base font-semibold text-ink">
-                  Firebase AI Logic Diagnostic
-                </h2>
-                <span className="text-xs font-medium text-ink-subtle">
-                  Development only
-                </span>
-              </div>
+      {/* Change Password — shown exclusively when email/password provider is linked */}
+      {user && authInfo.hasPasswordProvider && (
+        <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-5">
+          <div className="flex items-start gap-3">
+            <KeyRound className="w-4 h-4 text-forest-ink shrink-0 mt-1" aria-hidden="true" />
+            <div className="space-y-0.5">
+              <h2 className="font-display text-base font-semibold text-ink">
+                Change Password
+              </h2>
               <p className="text-xs text-ink-muted">
-                Sends one structured JSON health check (no student data) to{' '}
-                <span className="font-medium text-ink">{GEMINI_MODEL_NAME}</span> via{' '}
-                {GEMINI_BACKEND_NAME} using reCAPTCHA Enterprise App Check.
+                Verify your current password to set a new password for your email sign-in.
               </p>
             </div>
-
-            <button
-              type="button"
-              disabled={testingGemini}
-              onClick={handleTestGeminiConnection}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-sm font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
-            >
-              <Activity className="w-4 h-4 text-forest-ink shrink-0" aria-hidden="true" />
-              <span>{testingGemini ? 'Testing Gemini...' : 'Test Gemini Connection'}</span>
-            </button>
           </div>
 
-          {geminiResult && (
-            <div
-              role="status"
-              className={`p-4 rounded-xl border text-sm flex items-start gap-3 ${
-                geminiResult.ok
-                  ? 'bg-sage border-border-sage text-ink'
-                  : 'bg-coral-soft border-coral/30 text-coral'
-              }`}
-            >
-              {geminiResult.ok ? (
-                <CheckCircle2 className="w-5 h-5 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
-              ) : (
-                <ShieldAlert className="w-5 h-5 text-coral shrink-0 mt-0.5" aria-hidden="true" />
-              )}
-              <div className="space-y-1.5 min-w-0 flex-1">
-                <p className="font-semibold">
-                  {geminiResult.ok
-                    ? geminiResult.data?.message || 'Gemini connection succeeded.'
-                    : geminiResult.message}
-                </p>
-                <p className="text-xs text-ink-muted">
-                  Model: {geminiResult.model} · Project: {geminiResult.projectId} · SDK:{' '}
-                  {geminiResult.sdkVersion} · App Check:{' '}
-                  {geminiResult.appCheckActive ? 'reCAPTCHA Enterprise' : 'Missing'} · Debug
-                  token: {geminiResult.debugTokenUsed ? 'Yes' : 'Disabled'}
-                </p>
-                {geminiResult.ok ? (
-                  <pre className="p-2.5 rounded-lg bg-canvas border border-border text-xs text-ink overflow-x-auto">
-                    {JSON.stringify(geminiResult.data, null, 2)}
-                  </pre>
-                ) : (
-                  <div className="text-xs space-y-0.5">
-                    <p>
-                      Category: {geminiResult.category} · Code: {geminiResult.code}
-                    </p>
-                    {geminiResult.technicalDetails && (
-                      <p className="break-words opacity-90">
-                        Details: {geminiResult.technicalDetails}
-                      </p>
-                    )}
-                  </div>
-                )}
+          <form onSubmit={handleChangePassword} noValidate className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="current-password"
+                  className="block text-sm font-medium text-ink"
+                >
+                  Current password
+                </label>
+                <input
+                  id="current-password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    if (passwordError) setPasswordError('');
+                    if (passwordSuccess) setPasswordSuccess('');
+                  }}
+                  placeholder="Enter current password"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="new-password"
+                  className="block text-sm font-medium text-ink"
+                >
+                  New password
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (passwordError) setPasswordError('');
+                    if (passwordSuccess) setPasswordSuccess('');
+                  }}
+                  placeholder="Minimum 6 characters"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-sm font-medium text-ink"
+                >
+                  Confirm new password
+                </label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (passwordError) setPasswordError('');
+                    if (passwordSuccess) setPasswordSuccess('');
+                  }}
+                  placeholder="Re-enter new password"
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-lg border border-border bg-canvas text-sm text-ink placeholder:text-ink-subtle focus:border-forest focus:outline-none"
+                />
               </div>
             </div>
-          )}
+
+            {passwordError && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-lg bg-coral-soft border border-coral/30 text-xs text-coral font-medium flex items-start gap-2"
+              >
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{passwordError}</span>
+              </div>
+            )}
+
+            {passwordSuccess && (
+              <div
+                role="status"
+                className="p-3.5 rounded-lg bg-sage border border-border-sage text-xs text-ink font-medium flex items-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4 text-forest-ink shrink-0" aria-hidden="true" />
+                <span>{passwordSuccess}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={updatingPassword}
+                className="min-h-[42px] px-5 py-2 rounded-lg bg-forest hover:bg-forest-hover text-on-forest text-sm font-semibold transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {updatingPassword ? 'Updating Password...' : 'Update Password'}
+              </button>
+            </div>
+          </form>
         </section>
       )}
 
       {/* Mistake Taxonomy Reference */}
-      <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
+      <section className="bg-surface border border-border rounded-[12px] p-5 sm:p-6 space-y-4">
         <div className="space-y-1">
           <h2 className="font-display text-base font-semibold text-ink">
             Mistake Taxonomy

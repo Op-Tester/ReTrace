@@ -559,10 +559,10 @@ export default function SmartPracticePage() {
                 className="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-semibold text-ink truncate">
+                  <p className="text-sm font-semibold text-ink break-words">
                     {sess.subject} · {(sess.chapters || []).join(', ')}
                   </p>
-                  <p className="text-xs text-ink-muted tabular-nums">
+                  <p className="text-xs text-ink-muted tabular-nums break-words">
                     {sess.personalizationLabel || 'Practice'} ·{' '}
                     {sess.answeredCount || 0} of {sess.questionCount || 0} answered ·{' '}
                     Started {formatPracticeDate(sess.startedAtIso || sess.createdAt)}
@@ -642,8 +642,8 @@ export default function SmartPracticePage() {
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-0.5">
-                              <div className="flex items-baseline gap-2">
-                                <p className="text-sm font-semibold text-ink truncate">
+                              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                <p className="text-sm font-semibold text-ink break-words">
                                   {item.chapter}
                                 </p>
                                 {item.isRecurring && (
@@ -847,7 +847,7 @@ export default function SmartPracticePage() {
                           disabled={generating}
                           aria-pressed={active}
                           onClick={() => toggleChapter(chap)}
-                          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-medium text-left whitespace-normal break-words transition-colors cursor-pointer ${
                             active
                               ? 'bg-forest text-on-forest border-forest'
                               : evidence
