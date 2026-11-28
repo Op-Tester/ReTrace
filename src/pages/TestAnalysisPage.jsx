@@ -1,4 +1,4 @@
-import { ArrowLeft, Compass, Plus } from 'lucide-react';
+import { ArrowLeft, Compass, Pencil, Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import MistakeCategoryLabel, { getCategoryMeta } from '../components/MistakeCategoryIndicator';
@@ -42,12 +42,22 @@ export default function TestAnalysisPage() {
       .filter((entry) => entry.marks > 0)
       .sort((a, b) => b.marks - a.marks);
 
+    const chaptersTested = Array.isArray(test.chaptersTested)
+      ? test.chaptersTested.filter(Boolean)
+      : [];
+    const uncategorizedMarks = Math.max(
+      0,
+      Math.round((marksLost - categorizedMarks) * 10) / 10
+    );
+
     return {
       accuracy,
       marksLost,
       recoverable,
       dominant,
       breakdown,
+      chaptersTested,
+      uncategorizedMarks,
     };
   }, [test]);
 
@@ -110,15 +120,30 @@ export default function TestAnalysisPage() {
                 </>
               )}
             </div>
+            <p className="text-xs text-ink-muted">
+              <span className="font-medium text-ink">Chapters covered:</span>{' '}
+              {analysis.chaptersTested.length > 0
+                ? analysis.chaptersTested.join(' · ')
+                : 'Not recorded (legacy test)'}
+            </p>
           </div>
 
-          <Link
-            to="/app/tests/new"
-            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-sm font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>Log another test</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              to={`/app/tests/${test.id}/edit`}
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-sm font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
+            >
+              <Pencil className="w-4 h-4" aria-hidden="true" />
+              <span>Edit test</span>
+            </Link>
+            <Link
+              to="/app/tests/new"
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-border bg-surface hover:bg-surface-subtle text-sm font-semibold text-ink transition-colors whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              <span>Log another test</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -175,9 +200,16 @@ export default function TestAnalysisPage() {
             </p>
           </div>
 
-          {test.mistakes.length === 0 ? (
-            <div className="px-6 py-10 text-center text-sm text-ink-muted">
-              No individual mistakes were logged for this test.
+          {!test.mistakes || test.mistakes.length === 0 ? (
+            <div className="px-6 py-10 text-center space-y-1">
+              <p className="text-sm text-ink-muted">
+                No individual mistakes were logged for this test.
+              </p>
+              {analysis.marksLost > 0 && (
+                <p className="text-xs text-ink-subtle tabular-nums">
+                  {analysis.marksLost} lost {analysis.marksLost === 1 ? 'mark remains' : 'marks remain'} uncategorized.
+                </p>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -197,11 +229,20 @@ export default function TestAnalysisPage() {
                         {mistake.questionNo}
                       </td>
                       <td className="py-4 px-4 space-y-1">
-                        <p className="text-sm font-semibold text-ink">
-                          {mistake.chapter}
-                        </p>
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <p className="text-sm font-semibold text-ink">
+                            {mistake.chapter}
+                          </p>
+                          {mistake.questionFormat && (
+                            <span className="text-xs text-ink-muted">
+                              · {mistake.questionFormat}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-ink-muted leading-relaxed">
-                          {mistake.note}
+                          {mistake.note && mistake.note !== 'Logged for review.'
+                            ? mistake.note
+                            : 'No reflection note recorded.'}
                         </p>
                       </td>
                       <td className="py-4 px-4 whitespace-nowrap">
@@ -248,6 +289,12 @@ export default function TestAnalysisPage() {
                     </div>
                   );
                 })}
+                {analysis.uncategorizedMarks > 0 && (
+                  <p className="pt-2 border-t border-border text-xs text-ink-muted tabular-nums">
+                    +{analysis.uncategorizedMarks} lost{' '}
+                    {analysis.uncategorizedMarks === 1 ? 'mark' : 'marks'} not broken down by question.
+                  </p>
+                )}
               </div>
             )}
           </section>
@@ -259,7 +306,11 @@ export default function TestAnalysisPage() {
                 Course Correction
               </h2>
             </div>
-            <p className="text-sm text-ink-muted leading-relaxed">{test.takeaway}</p>
+            <p className="text-sm text-ink-muted leading-relaxed">
+              {test.takeaway?.trim()
+                ? test.takeaway
+                : 'No course correction note recorded for this test.'}
+            </p>
           </section>
         </aside>
       </div>

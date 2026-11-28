@@ -1,5 +1,6 @@
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { PracticeProvider } from './context/PracticeContext';
 import { ProfileProvider } from './context/ProfileContext';
 import { TestsProvider } from './context/TestsContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -11,9 +12,11 @@ export default function App() {
       <AuthProvider>
         <ProfileProvider>
           <TestsProvider>
-            <BrowserRouter>
-              <AppRoutes />
-            </BrowserRouter>
+            <PracticeProvider>
+              <BrowserRouter>
+                <AppRoutes />
+              </BrowserRouter>
+            </PracticeProvider>
           </TestsProvider>
         </ProfileProvider>
       </AuthProvider>

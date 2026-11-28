@@ -15,7 +15,7 @@ import {
 export default function TestsListPage() {
   const navigate = useNavigate();
   const { activeProfile } = useProfile();
-  const { tests } = useTests();
+  const { tests, loadingTests } = useTests();
   const [query, setQuery] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('All');
 
@@ -113,7 +113,19 @@ export default function TestsListPage() {
 
       {/* Tests Table */}
       <section className="bg-surface border border-border rounded-[12px] overflow-hidden">
-        {filteredTests.length === 0 ? (
+        {loadingTests ? (
+          <div className="divide-y divide-border">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="px-5 py-4 flex items-center justify-between gap-4">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-56 bg-surface-subtle rounded animate-pulse" />
+                  <div className="h-3 w-40 bg-surface-subtle rounded animate-pulse" />
+                </div>
+                <div className="h-4 w-20 bg-surface-subtle rounded animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : filteredTests.length === 0 ? (
           <div className="px-6 py-14 text-center space-y-3">
             <p className="text-sm font-medium text-ink">
               {profileTests.length === 0

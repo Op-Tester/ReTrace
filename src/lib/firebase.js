@@ -1,5 +1,34 @@
-const FIREBASE_SDK_VERSION = '11.4.0';
-const CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+import { getApp, getApps, initializeApp } from 'firebase/app';
+import {
+  getToken as getAppCheckToken,
+  initializeAppCheck,
+  ReCaptchaEnterpriseProvider,
+} from 'firebase/app-check';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+
+export const FIREBASE_SDK_VERSION = '13.4.0';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
@@ -12,9 +41,31 @@ const firebaseConfig = {
 };
 
 const recaptchaSiteKey = (import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY || '').trim();
-const debugTokenSetting = (import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN || '').trim();
 
-let servicesPromise = null;
+const authMod = {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  signInWithPopup,
+  signOut,
+};
+
+const firestoreMod = {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  updateDoc,
+  orderBy,
+  query,
+  serverTimestamp,
+};
+
+let cachedServices = null;
+let appCheckInstance = null;
 
 export function isFirebaseConfigured() {
   return Boolean(
@@ -28,11 +79,35 @@ export function isFirebaseConfigured() {
 export function getFirebasePublicMeta() {
   return {
     configured: isFirebaseConfigured(),
+    sdkVersion: FIREBASE_SDK_VERSION,
     projectId: firebaseConfig.projectId || 'Not set',
     authDomain: firebaseConfig.authDomain || 'Not set',
     databaseId: '(default)',
     appCheckConfigured: Boolean(recaptchaSiteKey),
+    appCheckProvider: recaptchaSiteKey ? 'reCAPTCHA Enterprise' : 'Not configured',
+    debugTokenEnabled: false,
   };
+}
+
+function getOrInitializeApp() {
+  return getApps().length ? getApp() : initializeApp(firebaseConfig);
+}
+
+function ensureAppCheck(app) {
+  if (appCheckInstance) {
+    return appCheckInstance;
+  }
+  if (!recaptchaSiteKey) {
+    return null;
+  }
+
+  // Strictly initialize App Check with reCAPTCHA Enterprise (no debug token)
+  appCheckInstance = initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+
+  return appCheckInstance;
 }
 
 export async function getFirebaseServices() {
@@ -42,54 +117,54 @@ export async function getFirebaseServices() {
     );
   }
 
-  if (!servicesPromise) {
-    servicesPromise = (async () => {
-      const [appMod, authMod, firestoreMod] = await Promise.all([
-        import(/* @vite-ignore */ `${CDN_BASE}/firebase-app.js`),
-        import(/* @vite-ignore */ `${CDN_BASE}/firebase-auth.js`),
-        import(/* @vite-ignore */ `${CDN_BASE}/firebase-firestore.js`),
-      ]);
+  if (!cachedServices) {
+    const app = getOrInitializeApp();
 
-      const app = appMod.getApps().length
-        ? appMod.getApp()
-        : appMod.initializeApp(firebaseConfig);
+    // Initialize App Check before Auth, Firestore, or AI Logic services
+    const appCheck = ensureAppCheck(app);
+    const auth = getAuth(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-      let appCheck = null;
-      if (recaptchaSiteKey) {
-        if (debugTokenSetting) {
-          self.FIREBASE_APPCHECK_DEBUG_TOKEN =
-            debugTokenSetting === 'true' ? true : debugTokenSetting;
-        }
-        const appCheckMod = await import(
-          /* @vite-ignore */ `${CDN_BASE}/firebase-app-check.js`
-        );
-        appCheck = appCheckMod.initializeAppCheck(app, {
-          provider: new appCheckMod.ReCaptchaEnterpriseProvider(recaptchaSiteKey),
-          isTokenAutoRefreshEnabled: true,
-        });
-      }
+    // Connect exclusively to the existing default Firestore database
+    const db = getFirestore(app);
 
-      const auth = authMod.getAuth(app);
-      const googleProvider = new authMod.GoogleAuthProvider();
-      googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-      // Connect exclusively to the existing default Firestore database
-      const db = firestoreMod.getFirestore(app);
-
-      return {
-        app,
-        auth,
-        db,
-        appCheck,
-        googleProvider,
-        authMod,
-        firestoreMod,
-      };
-    })().catch((err) => {
-      servicesPromise = null;
-      throw err;
-    });
+    cachedServices = {
+      app,
+      auth,
+      db,
+      appCheck,
+      googleProvider,
+      authMod,
+      firestoreMod,
+    };
   }
 
-  return servicesPromise;
+  return cachedServices;
+}
+
+/**
+ * Verifies that Firebase App Check is initialized with reCAPTCHA Enterprise
+ * and able to mint or retrieve a valid App Check token before AI Logic calls.
+ */
+export async function verifyAppCheckToken() {
+  const { appCheck } = await getFirebaseServices();
+  if (!appCheck) {
+    const err = new Error(
+      'Firebase App Check is not initialized because VITE_RECAPTCHA_ENTERPRISE_SITE_KEY is missing.'
+    );
+    err.code = 'appCheck/not-configured';
+    throw err;
+  }
+
+  const result = await getAppCheckToken(appCheck, false);
+  if (!result?.token) {
+    const err = new Error(
+      'Firebase App Check returned an empty token from reCAPTCHA Enterprise.'
+    );
+    err.code = 'appCheck/empty-token';
+    throw err;
+  }
+
+  return { verified: true };
 }

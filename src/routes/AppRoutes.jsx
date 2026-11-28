@@ -7,7 +7,9 @@ import AddTestPage from '../pages/AddTestPage';
 import DashboardPage from '../pages/DashboardPage';
 import LandingLoginPage from '../pages/LandingLoginPage';
 import OnboardingPage from '../pages/OnboardingPage';
+import PracticeSessionPage from '../pages/PracticeSessionPage';
 import ProfilePage from '../pages/ProfilePage';
+import SmartPracticePage from '../pages/SmartPracticePage';
 import TestAnalysisPage from '../pages/TestAnalysisPage';
 import TestsListPage from '../pages/TestsListPage';
 
@@ -69,9 +71,12 @@ export default function AppRoutes() {
 
       <Route path="/app" element={<WorkspaceLayout />}>
         <Route index element={<DashboardPage />} />
+        <Route path="practice" element={<SmartPracticePage />} />
+        <Route path="practice/session/:sessionId" element={<PracticeSessionPage />} />
         <Route path="tests" element={<TestsListPage />} />
         <Route path="tests/new" element={<AddTestPage />} />
         <Route path="tests/:testId" element={<TestAnalysisPage />} />
+        <Route path="tests/:testId/edit" element={<AddTestPage />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
 

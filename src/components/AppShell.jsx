@@ -1,4 +1,4 @@
-import { FileText, Home, PlusCircle, User } from 'lucide-react';
+import { FileText, Home, PlusCircle, Target, User } from 'lucide-react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
@@ -11,6 +11,7 @@ export default function AppShell({ children }) {
   const { activeProfile } = useProfile();
 
   const isHomeActive = location.pathname === '/app';
+  const isPracticeActive = location.pathname.startsWith('/app/practice');
   const isAddTestActive = location.pathname === '/app/tests/new';
   const isTestsActive =
     location.pathname === '/app/tests' ||
@@ -43,6 +44,11 @@ export default function AppShell({ children }) {
           <NavLink to="/app" end className={() => navItemClass(isHomeActive)}>
             <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Home</span>
+          </NavLink>
+
+          <NavLink to="/app/practice" className={() => navItemClass(isPracticeActive)}>
+            <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Smart Practice</span>
           </NavLink>
 
           <NavLink to="/app/tests" className={() => navItemClass(isTestsActive)}>
@@ -94,11 +100,11 @@ export default function AppShell({ children }) {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-surface border-t border-border grid grid-cols-4 px-2"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-surface border-t border-border grid grid-cols-5 px-1"
       >
         <Link
           to="/app"
-          className={`flex flex-col items-center justify-center gap-1 text-xs font-medium min-h-[44px] ${
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium min-h-[44px] whitespace-nowrap ${
             isHomeActive ? 'text-forest-ink font-semibold' : 'text-ink-muted'
           }`}
         >
@@ -107,8 +113,18 @@ export default function AppShell({ children }) {
         </Link>
 
         <Link
+          to="/app/practice"
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium min-h-[44px] whitespace-nowrap ${
+            isPracticeActive ? 'text-forest-ink font-semibold' : 'text-ink-muted'
+          }`}
+        >
+          <Target className="w-4 h-4" aria-hidden="true" />
+          <span>Practice</span>
+        </Link>
+
+        <Link
           to="/app/tests"
-          className={`flex flex-col items-center justify-center gap-1 text-xs font-medium min-h-[44px] ${
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium min-h-[44px] whitespace-nowrap ${
             isTestsActive ? 'text-forest-ink font-semibold' : 'text-ink-muted'
           }`}
         >
@@ -118,7 +134,7 @@ export default function AppShell({ children }) {
 
         <Link
           to="/app/tests/new"
-          className={`flex flex-col items-center justify-center gap-1 text-xs font-medium min-h-[44px] ${
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium min-h-[44px] whitespace-nowrap ${
             isAddTestActive ? 'text-forest-ink font-semibold' : 'text-ink-muted'
           }`}
         >
@@ -128,7 +144,7 @@ export default function AppShell({ children }) {
 
         <Link
           to="/app/profile"
-          className={`flex flex-col items-center justify-center gap-1 text-xs font-medium min-h-[44px] ${
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium min-h-[44px] whitespace-nowrap ${
             isProfileActive ? 'text-forest-ink font-semibold' : 'text-ink-muted'
           }`}
         >

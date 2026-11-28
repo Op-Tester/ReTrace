@@ -7,12 +7,15 @@ const TestsContext = createContext(null);
 
 export function TestsProvider({ children }) {
   const { user, authReady } = useAuth();
-  const [tests, setTests] = useState(INITIAL_SAMPLE_TESTS);
-  const [loadingTests, setLoadingTests] = useState(false);
+  const [tests, setTests] = useState([]);
+  const [loadingTests, setLoadingTests] = useState(true);
   const [firestoreError, setFirestoreError] = useState('');
 
   useEffect(() => {
-    if (!authReady) return undefined;
+    if (!authReady) {
+      setLoadingTests(true);
+      return undefined;
+    }
 
     if (!user) {
       setTests(INITIAL_SAMPLE_TESTS);
@@ -22,6 +25,7 @@ export function TestsProvider({ children }) {
     }
 
     let cancelled = false;
+    setTests([]);
     setLoadingTests(true);
     setFirestoreError('');
 
@@ -41,6 +45,7 @@ export function TestsProvider({ children }) {
         setTests(loaded);
       } catch (err) {
         if (cancelled) return;
+        setTests([]);
         setFirestoreError(
           err?.code === 'permission-denied'
             ? 'Firestore security rules denied reading your tests collection.'
@@ -99,6 +104,53 @@ export function TestsProvider({ children }) {
     return createdTest;
   };
 
+  const updateTest = async (testId, updatedFields) => {
+    if (!testId) {
+      throw new Error('Test ID is required to update a test.');
+    }
+
+    if (user) {
+      try {
+        const { db, firestoreMod } = await getFirebaseServices();
+        const { doc, serverTimestamp, updateDoc } = firestoreMod;
+        const testRef = doc(db, 'users', user.uid, 'tests', testId);
+        const payload = {
+          ...updatedFields,
+          updatedAt: serverTimestamp(),
+        };
+        await updateDoc(testRef, payload);
+        const updatedRecord = {
+          ...updatedFields,
+          id: testId,
+        };
+        setTests((prev) =>
+          prev.map((item) =>
+            item.id === testId ? { ...item, ...updatedRecord } : item
+          )
+        );
+        setFirestoreError('');
+        return updatedRecord;
+      } catch (err) {
+        const msg =
+          err?.code === 'permission-denied'
+            ? 'Firestore permission denied when updating test. Check security rules for users/{uid}/tests.'
+            : err?.message || 'Failed to update test in Firestore.';
+        setFirestoreError(msg);
+        throw new Error(msg);
+      }
+    }
+
+    let updatedRecord = null;
+    setTests((prev) =>
+      prev.map((item) => {
+        if (item.id !== testId) return item;
+        updatedRecord = { ...item, ...updatedFields, id: testId };
+        return updatedRecord;
+      })
+    );
+    return updatedRecord || { ...updatedFields, id: testId };
+  };
+
   const getTestById = (testId) => {
     return tests.find((item) => item.id === testId) || null;
   };
@@ -110,6 +162,7 @@ export function TestsProvider({ children }) {
         loadingTests,
         firestoreError,
         addTest,
+        updateTest,
         getTestById,
       }}
     >

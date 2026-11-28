@@ -1,4 +1,5 @@
 import {
+  Activity,
   CheckCircle2,
   Database,
   LogOut,
@@ -22,6 +23,11 @@ import {
   getCurrentAcademicSession,
   getDefaultSubjectsForSetup,
 } from '../data/subjectCatalogue';
+import {
+  GEMINI_BACKEND_NAME,
+  GEMINI_MODEL_NAME,
+  runGeminiConnectionTest,
+} from '../lib/ai';
 import { getFirebasePublicMeta } from '../lib/firebase';
 import { runFirestoreReadWriteVerification } from '../lib/firebaseVerification';
 
@@ -58,6 +64,8 @@ export default function ProfilePage() {
 
   const [verifying, setVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState(null);
+  const [testingGemini, setTestingGemini] = useState(false);
+  const [geminiResult, setGeminiResult] = useState(null);
 
   const sessionOptions = getAcademicSessionOptions();
 
@@ -134,6 +142,14 @@ export default function ProfilePage() {
     const result = await runFirestoreReadWriteVerification(user);
     setVerificationResult(result);
     setVerifying(false);
+  };
+
+  const handleTestGeminiConnection = async () => {
+    setTestingGemini(true);
+    setGeminiResult(null);
+    const result = await runGeminiConnectionTest();
+    setGeminiResult(result);
+    setTestingGemini(false);
   };
 
   const displayName = activeProfile?.displayName || user?.displayName || user?.email || 'Student';
@@ -470,6 +486,85 @@ export default function ProfilePage() {
           </div>
         )}
       </section>
+
+      {/* Developer-only Gemini AI Logic Diagnostic (hidden in production builds) */}
+      {import.meta.env.DEV && (
+        <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-baseline gap-2.5">
+                <h2 className="font-display text-base font-semibold text-ink">
+                  Firebase AI Logic Diagnostic
+                </h2>
+                <span className="text-xs font-medium text-ink-subtle">
+                  Development only
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Sends one structured JSON health check (no student data) to{' '}
+                <span className="font-medium text-ink">{GEMINI_MODEL_NAME}</span> via{' '}
+                {GEMINI_BACKEND_NAME} using reCAPTCHA Enterprise App Check.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              disabled={testingGemini}
+              onClick={handleTestGeminiConnection}
+              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-lg border border-border bg-surface-subtle hover:bg-sage text-sm font-semibold text-ink transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+            >
+              <Activity className="w-4 h-4 text-forest-ink shrink-0" aria-hidden="true" />
+              <span>{testingGemini ? 'Testing Gemini...' : 'Test Gemini Connection'}</span>
+            </button>
+          </div>
+
+          {geminiResult && (
+            <div
+              role="status"
+              className={`p-4 rounded-xl border text-sm flex items-start gap-3 ${
+                geminiResult.ok
+                  ? 'bg-sage border-border-sage text-ink'
+                  : 'bg-coral-soft border-coral/30 text-coral'
+              }`}
+            >
+              {geminiResult.ok ? (
+                <CheckCircle2 className="w-5 h-5 text-forest-ink shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <ShieldAlert className="w-5 h-5 text-coral shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <p className="font-semibold">
+                  {geminiResult.ok
+                    ? geminiResult.data?.message || 'Gemini connection succeeded.'
+                    : geminiResult.message}
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Model: {geminiResult.model} · Project: {geminiResult.projectId} · SDK:{' '}
+                  {geminiResult.sdkVersion} · App Check:{' '}
+                  {geminiResult.appCheckActive ? 'reCAPTCHA Enterprise' : 'Missing'} · Debug
+                  token: {geminiResult.debugTokenUsed ? 'Yes' : 'Disabled'}
+                </p>
+                {geminiResult.ok ? (
+                  <pre className="p-2.5 rounded-lg bg-canvas border border-border text-xs text-ink overflow-x-auto">
+                    {JSON.stringify(geminiResult.data, null, 2)}
+                  </pre>
+                ) : (
+                  <div className="text-xs space-y-0.5">
+                    <p>
+                      Category: {geminiResult.category} · Code: {geminiResult.code}
+                    </p>
+                    {geminiResult.technicalDetails && (
+                      <p className="break-words opacity-90">
+                        Details: {geminiResult.technicalDetails}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Mistake Taxonomy Reference */}
       <section className="bg-surface border border-border rounded-[12px] p-6 space-y-4">

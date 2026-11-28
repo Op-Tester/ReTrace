@@ -1,3 +1,9 @@
+import {
+  collapseWhitespace,
+  deduplicateChapters,
+  normalizeChapterLabel,
+} from '../utils/chapterUtils';
+
 export const MISTAKE_CATEGORIES = [
   'Formula / Sign Slip',
   'Conceptual Gap',
@@ -42,12 +48,20 @@ export const INITIAL_SAMPLE_TESTS = [
     marksScored: 58,
     maxMarks: 70,
     durationMins: 180,
+    chaptersTested: [
+      'Current Electricity',
+      'Electromagnetic Induction',
+      'Alternating Current',
+      'Ray Optics',
+      'Wave Optics',
+    ],
     mistakes: [
       {
         id: 'm-1',
         questionNo: 'Q14',
         chapter: 'Ray Optics',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Numerical',
         marksLost: 3,
         note: 'Applied positive focal length for a concave lens in the combined lens equation.',
       },
@@ -56,6 +70,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q19',
         chapter: 'Alternating Current',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Numerical',
         marksLost: 3,
         note: 'Swapped inductive and capacitive reactance order while computing phase angle.',
       },
@@ -64,6 +79,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q27',
         chapter: 'Electromagnetic Induction',
         category: 'Conceptual Gap',
+        questionFormat: 'Short Answer',
         marksLost: 4,
         note: 'Misidentified direction of induced current when loop exits non-uniform field.',
       },
@@ -72,6 +88,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q31',
         chapter: 'Wave Optics',
         category: 'Calculation Error',
+        questionFormat: 'Numerical',
         marksLost: 2,
         note: 'Dropped factor of 10^-2 while converting slit separation from mm to meters.',
       },
@@ -88,12 +105,19 @@ export const INITIAL_SAMPLE_TESTS = [
     marksScored: 67,
     maxMarks: 80,
     durationMins: 180,
+    chaptersTested: [
+      'Indefinite Integrals',
+      'Definite Integrals',
+      'Application of Integrals',
+      'Differential Equations',
+    ],
     mistakes: [
       {
         id: 'm-5',
         questionNo: 'Q09',
         chapter: 'Definite Integrals',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Short Answer',
         marksLost: 4,
         note: 'Forgot to change upper and lower limits after substituting u = tan(x).',
       },
@@ -102,6 +126,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q21',
         chapter: 'Differential Equations',
         category: 'Calculation Error',
+        questionFormat: 'Long Answer/Derivation',
         marksLost: 3,
         note: 'Sign error when integrating the integrating factor e^(-2 ln x).',
       },
@@ -110,6 +135,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q29',
         chapter: 'Application of Integrals',
         category: 'Time Pressure',
+        questionFormat: 'Long Answer/Derivation',
         marksLost: 4,
         note: 'Left final area subtraction incomplete during the last 5 minutes.',
       },
@@ -118,6 +144,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q04',
         chapter: 'Indefinite Integrals',
         category: 'Misread Question',
+        questionFormat: 'MCQ',
         marksLost: 2,
         note: 'Missed the constant condition f(0) = 1 asked in part (b).',
       },
@@ -134,12 +161,14 @@ export const INITIAL_SAMPLE_TESTS = [
     marksScored: 31,
     maxMarks: 40,
     durationMins: 75,
+    chaptersTested: ['Aldehydes & Ketones', 'Amines', 'Biomolecules'],
     mistakes: [
       {
         id: 'm-9',
         questionNo: 'Q06',
         chapter: 'Aldehydes & Ketones',
         category: 'Conceptual Gap',
+        questionFormat: 'Short Answer',
         marksLost: 3,
         note: 'Confused cross-aldol major product under dilute NaOH heat condition.',
       },
@@ -148,6 +177,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q11',
         chapter: 'Amines',
         category: 'Conceptual Gap',
+        questionFormat: 'MCQ',
         marksLost: 3,
         note: 'Reversed basicity order of secondary vs tertiary aliphatic amines in aqueous phase.',
       },
@@ -156,6 +186,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q15',
         chapter: 'Aldehydes & Ketones',
         category: 'Misread Question',
+        questionFormat: 'Case-Based',
         marksLost: 3,
         note: 'Wrote Tollens test observation instead of distinguishing chemical equation.',
       },
@@ -165,37 +196,46 @@ export const INITIAL_SAMPLE_TESTS = [
   },
   {
     id: 'phy-electro-01',
-    title: 'Unit Test 3 — Electrostatics & Current Electricity',
+    title: 'Unit Test 3 — Electrostatics, Current & Optics',
     subject: 'Physics',
     type: 'Unit Test',
     date: '2026-10-24',
     marksScored: 40,
     maxMarks: 50,
     durationMins: 90,
+    chaptersTested: [
+      'Electrostatics',
+      'Capacitors',
+      'Current Electricity',
+      'Ray Optics',
+    ],
     mistakes: [
       {
         id: 'm-12',
         questionNo: 'Q08',
         chapter: 'Capacitors',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Numerical',
         marksLost: 3,
         note: 'Used C = C1 + C2 for series capacitor network instead of reciprocal sum.',
       },
       {
         id: 'm-13',
         questionNo: 'Q14',
-        chapter: 'Kirchhoff Laws',
+        chapter: 'Current Electricity',
         category: 'Calculation Error',
+        questionFormat: 'Numerical',
         marksLost: 4,
-        note: 'Arithmetic slip solving two simultaneous loop equations.',
+        note: 'Arithmetic slip solving two simultaneous Kirchhoff loop equations.',
       },
       {
         id: 'm-14',
         questionNo: 'Q18',
-        chapter: 'Gauss Law',
-        category: 'Time Pressure',
+        chapter: 'Ray Optics',
+        category: 'Formula / Sign Slip',
+        questionFormat: 'Numerical',
         marksLost: 3,
-        note: 'Skipped plotting the E vs r graph inside the non-conducting sphere.',
+        note: 'Missed negative sign for real image distance in mirror magnification.',
       },
     ],
     takeaway:
@@ -210,12 +250,14 @@ export const INITIAL_SAMPLE_TESTS = [
     marksScored: 34,
     maxMarks: 40,
     durationMins: 60,
+    chaptersTested: ['Vector Algebra', '3D Lines & Planes'],
     mistakes: [
       {
         id: 'm-15',
         questionNo: 'Q07',
         chapter: '3D Lines & Planes',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Short Answer',
         marksLost: 4,
         note: 'Used vector dot product instead of cross product denominator in shortest distance.',
       },
@@ -224,6 +266,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q12',
         chapter: 'Vector Algebra',
         category: 'Misread Question',
+        questionFormat: 'MCQ',
         marksLost: 2,
         note: 'Computed projection of vector B on A instead of A on B.',
       },
@@ -240,12 +283,14 @@ export const INITIAL_SAMPLE_TESTS = [
     marksScored: 41,
     maxMarks: 50,
     durationMins: 90,
+    chaptersTested: ['Solutions', 'Electrochemistry', 'Chemical Kinetics'],
     mistakes: [
       {
         id: 'm-17',
         questionNo: 'Q05',
         chapter: 'Electrochemistry',
         category: 'Calculation Error',
+        questionFormat: 'Numerical',
         marksLost: 3,
         note: 'Incorrect log10 value approximation in Nernst equation.',
       },
@@ -254,6 +299,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q11',
         chapter: 'Chemical Kinetics',
         category: 'Formula / Sign Slip',
+        questionFormat: 'Numerical',
         marksLost: 3,
         note: 'Dropped factor of 2.303 when converting natural log rate expression.',
       },
@@ -262,6 +308,7 @@ export const INITIAL_SAMPLE_TESTS = [
         questionNo: 'Q16',
         chapter: 'Solutions',
         category: 'Conceptual Gap',
+        questionFormat: 'Short Answer',
         marksLost: 3,
         note: 'Assumed complete dissociation (i = 2) for a weak electrolyte without alpha.',
       },
@@ -303,7 +350,22 @@ export function getRecoverableMarks(test) {
     .reduce((sum, m) => sum + Number(m.marksLost || 0), 0);
 }
 
-export function computeDashboardSummary(tests) {
+export function getProfileScopedTests(tests, profile) {
+  if (!profile?.subjects?.length) return tests;
+  const allowed = new Set(
+    profile.subjects.map((s) => collapseWhitespace(s).toLowerCase())
+  );
+  return tests.filter((t) =>
+    allowed.has(collapseWhitespace(t.subject).toLowerCase())
+  );
+}
+
+/**
+ * Computes subject-level performance, chapter coverage & mistake recurrence,
+ * category distributions, and recurrence-prioritized practice focus.
+ * Safely handles legacy test documents that lack `chaptersTested` or `questionFormat`.
+ */
+export function computePerformanceAnalytics(tests = []) {
   if (!tests.length) {
     return {
       averageAccuracy: 0,
@@ -312,47 +374,199 @@ export function computeDashboardSummary(tests) {
       topCategory: 'None yet',
       topCategoryShare: 0,
       avgRecoverableMarks: 0,
+      totalLostMarksAcrossTests: 0,
+      totalLoggedMistakeMarks: 0,
+      uncategorizedLostMarks: 0,
+      testsWithChaptersCovered: 0,
+      legacyTestsWithoutChaptersCovered: 0,
+      testsWithMistakeLogs: 0,
+      totalMistakesLogged: 0,
+      subjectPerformance: [],
       categoryBreakdown: [],
+      chaptersCovered: [],
+      chaptersWithMistakes: [],
+      recurringChapters: [],
       priorityChapters: [],
     };
   }
 
+  // Sort newest-first so recent notes reflect latest tests
+  const sortedTests = [...tests].sort((a, b) =>
+    String(b.date || '').localeCompare(String(a.date || ''))
+  );
+
   const averageAccuracy =
     Math.round(
-      (tests.reduce((sum, t) => sum + getAccuracy(t), 0) / tests.length) * 10
+      (sortedTests.reduce((sum, t) => sum + getAccuracy(t), 0) / sortedTests.length) *
+        10
     ) / 10;
 
-  const uniqueSubjects = Array.from(new Set(tests.map((t) => t.subject)));
+  const uniqueSubjects = Array.from(
+    new Set(sortedTests.map((t) => collapseWhitespace(t.subject)).filter(Boolean))
+  );
   const subjectsLabel = uniqueSubjects.slice(0, 3).join(', ');
 
   const categoryMarks = {};
-  const chapterImpact = {};
+  const subjectMap = new Map();
+  const chapterMap = new Map();
+
   let totalMistakeMarks = 0;
   let totalRecoverableMarks = 0;
+  let totalLostMarksAcrossTests = 0;
+  let testsWithChaptersCovered = 0;
+  let legacyTestsWithoutChaptersCovered = 0;
+  let testsWithMistakeLogs = 0;
+  let totalMistakesLogged = 0;
 
-  for (const test of tests) {
-    for (const mistake of test.mistakes || []) {
+  const ensureChapterRecord = (subject, chapterLabel) => {
+    const cleanSubject = collapseWhitespace(subject);
+    const cleanChapter = collapseWhitespace(chapterLabel);
+    const key = `${cleanSubject.toLowerCase()}::${cleanChapter.toLowerCase()}`;
+
+    if (!chapterMap.has(key)) {
+      chapterMap.set(key, {
+        subject: cleanSubject,
+        chapter: cleanChapter,
+        coveringTestIds: new Set(),
+        explicitCoverageTestIds: new Set(),
+        mistakeTestIds: new Set(),
+        mistakeCount: 0,
+        marksLost: 0,
+        conceptualMarksLost: 0,
+        categoryCounts: {},
+        categoryMarks: {},
+        questionFormats: {},
+        notes: [],
+        firstTestId: null,
+        latestTestId: null,
+        latestTestDate: '',
+      });
+    }
+    return chapterMap.get(key);
+  };
+
+  for (const test of sortedTests) {
+    const subjectName = collapseWhitespace(test.subject) || 'General';
+    const subjectKey = subjectName.toLowerCase();
+    const scored = Number(test.marksScored || 0);
+    const max = Number(test.maxMarks || 0);
+    const testLost = Math.max(0, max - scored);
+    totalLostMarksAcrossTests += testLost;
+
+    if (!subjectMap.has(subjectKey)) {
+      subjectMap.set(subjectKey, {
+        subject: subjectName,
+        testsCount: 0,
+        totalMarksScored: 0,
+        totalMaxMarks: 0,
+        totalLostMarks: 0,
+        loggedMistakeMarks: 0,
+        mistakesLoggedCount: 0,
+        chaptersCoveredSet: new Map(),
+      });
+    }
+    const subjEntry = subjectMap.get(subjectKey);
+    subjEntry.testsCount += 1;
+    subjEntry.totalMarksScored += scored;
+    subjEntry.totalMaxMarks += max;
+    subjEntry.totalLostMarks += testLost;
+
+    const rawChaptersTested = Array.isArray(test.chaptersTested)
+      ? deduplicateChapters(test.chaptersTested)
+      : [];
+
+    if (rawChaptersTested.length > 0) {
+      testsWithChaptersCovered += 1;
+      for (const chap of rawChaptersTested) {
+        const rec = ensureChapterRecord(subjectName, chap);
+        rec.coveringTestIds.add(test.id);
+        rec.explicitCoverageTestIds.add(test.id);
+        if (!rec.firstTestId) rec.firstTestId = test.id;
+        subjEntry.chaptersCoveredSet.set(chap.toLowerCase(), chap);
+      }
+    } else {
+      legacyTestsWithoutChaptersCovered += 1;
+    }
+
+    const mistakes = Array.isArray(test.mistakes) ? test.mistakes : [];
+    if (mistakes.length > 0) {
+      testsWithMistakeLogs += 1;
+    }
+
+    for (const mistake of mistakes) {
       const lost = Number(mistake.marksLost || 0);
+      const category = mistake.category || 'Other';
+      const chapterLabel = normalizeChapterLabel(
+        mistake.chapter || 'General',
+        rawChaptersTested
+      );
+
       totalMistakeMarks += lost;
-      categoryMarks[mistake.category] = (categoryMarks[mistake.category] || 0) + lost;
-      if (mistake.category !== 'Conceptual Gap') {
+      totalMistakesLogged += 1;
+      subjEntry.loggedMistakeMarks += lost;
+      subjEntry.mistakesLoggedCount += 1;
+
+      categoryMarks[category] = (categoryMarks[category] || 0) + lost;
+      if (category !== 'Conceptual Gap') {
         totalRecoverableMarks += lost;
       }
 
-      const chapterKey = `${test.subject}::${mistake.chapter}`;
-      if (!chapterImpact[chapterKey]) {
-        chapterImpact[chapterKey] = {
-          subject: test.subject,
-          chapter: mistake.chapter,
-          marksLost: 0,
-          testId: test.id,
-          occurrences: 0,
-        };
+      const rec = ensureChapterRecord(subjectName, chapterLabel);
+      rec.coveringTestIds.add(test.id);
+      rec.mistakeTestIds.add(test.id);
+      rec.mistakeCount += 1;
+      rec.marksLost += lost;
+      if (category === 'Conceptual Gap') {
+        rec.conceptualMarksLost += lost;
       }
-      chapterImpact[chapterKey].marksLost += lost;
-      chapterImpact[chapterKey].occurrences += 1;
+      if (!rec.firstTestId) rec.firstTestId = test.id;
+      if (!rec.latestTestDate || String(test.date || '') >= rec.latestTestDate) {
+        rec.latestTestDate = String(test.date || '');
+        rec.latestTestId = test.id;
+      }
+
+      rec.categoryCounts[category] = (rec.categoryCounts[category] || 0) + 1;
+      rec.categoryMarks[category] = (rec.categoryMarks[category] || 0) + lost;
+
+      if (mistake.questionFormat) {
+        rec.questionFormats[mistake.questionFormat] =
+          (rec.questionFormats[mistake.questionFormat] || 0) + 1;
+      }
+
+      const cleanNote = collapseWhitespace(mistake.note);
+      if (cleanNote && cleanNote !== 'Logged for review.') {
+        rec.notes.push({
+          testId: test.id,
+          testTitle: test.title,
+          date: test.date || '',
+          category,
+          questionFormat: mistake.questionFormat || null,
+          marksLost: lost,
+          note: cleanNote,
+        });
+      }
     }
   }
+
+  const subjectPerformance = Array.from(subjectMap.values())
+    .map((entry) => ({
+      subject: entry.subject,
+      testsCount: entry.testsCount,
+      totalMarksScored: entry.totalMarksScored,
+      totalMaxMarks: entry.totalMaxMarks,
+      overallAccuracy: entry.totalMaxMarks
+        ? Math.round((entry.totalMarksScored / entry.totalMaxMarks) * 1000) / 10
+        : 0,
+      totalLostMarks: Math.round(entry.totalLostMarks * 10) / 10,
+      loggedMistakeMarks: Math.round(entry.loggedMistakeMarks * 10) / 10,
+      uncategorizedLostMarks: Math.max(
+        0,
+        Math.round((entry.totalLostMarks - entry.loggedMistakeMarks) * 10) / 10
+      ),
+      mistakesLoggedCount: entry.mistakesLoggedCount,
+      chaptersCovered: Array.from(entry.chaptersCoveredSet.values()),
+    }))
+    .sort((a, b) => a.overallAccuracy - b.overallAccuracy);
 
   const categoryBreakdown = MISTAKE_CATEGORIES.map((category) => {
     const marks = categoryMarks[category] || 0;
@@ -366,38 +580,184 @@ export function computeDashboardSummary(tests) {
 
   const topEntry = categoryBreakdown[0] || { category: 'None yet', share: 0 };
 
-  const priorityChapters = Object.values(chapterImpact)
-    .sort((a, b) => b.marksLost - a.marksLost)
-    .slice(0, 4);
+  const allChapters = Array.from(chapterMap.values()).map((rec) => {
+    const testsCoveringCount = rec.coveringTestIds.size;
+    const explicitCoverageCount = rec.explicitCoverageTestIds.size;
+    const distinctTestsWithMistakes = rec.mistakeTestIds.size;
+    const isRecurring = distinctTestsWithMistakes >= 2;
+
+    const categoryDistribution = Object.keys(rec.categoryCounts)
+      .map((category) => ({
+        category,
+        count: rec.categoryCounts[category],
+        marksLost: rec.categoryMarks[category] || 0,
+        share: rec.marksLost
+          ? Math.round(((rec.categoryMarks[category] || 0) / rec.marksLost) * 100)
+          : 0,
+      }))
+      .sort((a, b) => b.marksLost - a.marksLost || b.count - a.count);
+
+    const dominantCategory = categoryDistribution[0]?.category || null;
+
+    let evidenceStatus = 'covered_no_mistakes_logged';
+    if (isRecurring) {
+      evidenceStatus = 'recurring_weakness';
+    } else if (distinctTestsWithMistakes === 1) {
+      evidenceStatus = 'single_test_mistake';
+    }
+
+    // Priority score weighs cross-test recurrence and recorded evidence, never raw marks alone
+    const priorityScore =
+      distinctTestsWithMistakes === 0
+        ? 0
+        : Math.round(
+            (distinctTestsWithMistakes * 30 +
+              rec.mistakeCount * 6 +
+              rec.marksLost * 2 +
+              rec.conceptualMarksLost * 1.5 +
+              (rec.notes.length > 0 ? 3 : 0)) *
+              10
+          ) / 10;
+
+    return {
+      subject: rec.subject,
+      chapter: rec.chapter,
+      testsCoveringCount,
+      explicitCoverageCount,
+      distinctTestsWithMistakes,
+      mistakeCount: rec.mistakeCount,
+      occurrences: rec.mistakeCount,
+      marksLost: Math.round(rec.marksLost * 10) / 10,
+      isRecurring,
+      evidenceStatus,
+      dominantCategory,
+      categoryDistribution,
+      questionFormats: rec.questionFormats,
+      recentNotes: rec.notes.slice(0, 3),
+      testId: rec.latestTestId || rec.firstTestId,
+      priorityScore,
+    };
+  });
+
+  const chaptersCovered = [...allChapters].sort(
+    (a, b) =>
+      b.testsCoveringCount - a.testsCoveringCount ||
+      a.chapter.localeCompare(b.chapter)
+  );
+
+  const chaptersWithMistakes = allChapters
+    .filter((c) => c.distinctTestsWithMistakes > 0)
+    .sort(
+      (a, b) =>
+        b.priorityScore - a.priorityScore ||
+        b.distinctTestsWithMistakes - a.distinctTestsWithMistakes ||
+        b.marksLost - a.marksLost
+    );
+
+  const recurringChapters = chaptersWithMistakes.filter((c) => c.isRecurring);
+  const priorityChapters = chaptersWithMistakes.slice(0, 4);
 
   return {
     averageAccuracy,
-    testsCount: tests.length,
+    testsCount: sortedTests.length,
     subjectsLabel,
     topCategory: topEntry.category,
     topCategoryShare: topEntry.share,
-    avgRecoverableMarks: Math.round((totalRecoverableMarks / tests.length) * 10) / 10,
+    avgRecoverableMarks:
+      Math.round((totalRecoverableMarks / sortedTests.length) * 10) / 10,
+    totalLostMarksAcrossTests: Math.round(totalLostMarksAcrossTests * 10) / 10,
+    totalLoggedMistakeMarks: Math.round(totalMistakeMarks * 10) / 10,
+    uncategorizedLostMarks: Math.max(
+      0,
+      Math.round((totalLostMarksAcrossTests - totalMistakeMarks) * 10) / 10
+    ),
+    testsWithChaptersCovered,
+    legacyTestsWithoutChaptersCovered,
+    testsWithMistakeLogs,
+    totalMistakesLogged,
+    subjectPerformance,
     categoryBreakdown,
+    chaptersCovered,
+    chaptersWithMistakes,
+    recurringChapters,
     priorityChapters,
   };
 }
 
-export function getProfileScopedTests(tests, profile) {
-  if (!profile?.subjects?.length) return tests;
-  const allowed = new Set(profile.subjects.map((s) => s.toLowerCase()));
-  return tests.filter((t) => allowed.has((t.subject || '').toLowerCase()));
+export function computeDashboardSummary(tests) {
+  return computePerformanceAnalytics(tests);
 }
 
-export function getSmartPracticeFocus(tests, profile) {
-  const scopedTests = getProfileScopedTests(tests, profile);
-  const summary = computeDashboardSummary(scopedTests);
+export function getSmartPracticeFocus(tests, profile, options = {}) {
+  const scopedTests = getProfileScopedTests(tests || [], profile);
+  const analytics = computePerformanceAnalytics(scopedTests);
+  const isDemo = Boolean(options.isDemo ?? profile?.isDemo);
+
+  let evidenceLevel = 'none';
+  let evidenceSummary = 'No recorded tests found for your active subjects yet.';
+  let emptyState = {
+    isEmpty: true,
+    reason: 'no_tests',
+    message:
+      'Log at least one test with chapters covered and mistake details to unlock personalised Smart Practice.',
+  };
+
+  if (analytics.testsCount > 0 && analytics.chaptersWithMistakes.length === 0) {
+    evidenceLevel = 'low';
+    evidenceSummary =
+      analytics.uncategorizedLostMarks > 0
+        ? `Found ${analytics.testsCount} test(s) with ${analytics.uncategorizedLostMarks} uncategorized lost marks, but no specific chapter mistakes were logged yet.`
+        : `Found ${analytics.testsCount} test(s) covering ${analytics.chaptersCovered.length} chapter(s) with no mistakes logged yet. Insufficient evidence to assume mastery or pinpoint weak chapters.`;
+    emptyState = {
+      isEmpty: true,
+      reason: 'no_mistake_evidence',
+      message:
+        'Tests have been recorded, but no chapter-level mistakes have been logged yet. Add mistake details on a test to target specific weak chapters.',
+    };
+  } else if (analytics.chaptersWithMistakes.length > 0) {
+    emptyState = { isEmpty: false, reason: null, message: null };
+    if (
+      analytics.recurringChapters.length > 0 ||
+      (analytics.testsWithMistakeLogs >= 3 && analytics.totalMistakesLogged >= 6)
+    ) {
+      evidenceLevel = 'strong';
+      evidenceSummary = `Based on ${analytics.testsCount} tests, ${analytics.totalMistakesLogged} logged mistakes, and ${analytics.recurringChapters.length} recurring chapter pattern(s).`;
+    } else if (analytics.totalMistakesLogged >= 2) {
+      evidenceLevel = 'moderate';
+      evidenceSummary = `Based on ${analytics.testsCount} test(s) and ${analytics.totalMistakesLogged} logged mistake(s). Log more tests across chapters to confirm recurring trends.`;
+    } else {
+      evidenceLevel = 'low';
+      evidenceSummary = `Early signal from ${analytics.totalMistakesLogged} logged mistake in ${analytics.testsCount} test(s).`;
+    }
+  }
+
   return {
-    board: profile?.board || 'CBSE',
-    classLevel: profile?.classLevel || 12,
-    stream: profile?.stream || null,
-    subjects: profile?.subjects || [],
-    weakChapters: summary.priorityChapters,
-    dominantMistakePattern: summary.topCategory,
+    dataMode: isDemo ? 'demo' : 'authenticated',
+    hasSufficientData: !emptyState.isEmpty,
+    emptyState,
+    profile: {
+      board: profile?.board || 'CBSE',
+      classLevel: profile?.classLevel || 12,
+      stream: profile?.stream || null,
+      subjects: profile?.subjects || [],
+      academicSession: profile?.academicSession || null,
+    },
+    evidence: {
+      level: evidenceLevel,
+      summary: evidenceSummary,
+      testsAnalyzed: analytics.testsCount,
+      testsWithChaptersCovered: analytics.testsWithChaptersCovered,
+      legacyTestsWithoutChaptersCovered: analytics.legacyTestsWithoutChaptersCovered,
+      testsWithMistakeLogs: analytics.testsWithMistakeLogs,
+      totalMistakesLogged: analytics.totalMistakesLogged,
+      uncategorizedLostMarks: analytics.uncategorizedLostMarks,
+    },
+    subjectPerformance: analytics.subjectPerformance,
+    chaptersCovered: analytics.chaptersCovered,
+    chaptersWithMistakes: analytics.chaptersWithMistakes,
+    recurringChapters: analytics.recurringChapters,
+    weakChapters: analytics.priorityChapters,
+    dominantMistakePattern: analytics.topCategory,
+    categoryBreakdown: analytics.categoryBreakdown,
   };
 }
-

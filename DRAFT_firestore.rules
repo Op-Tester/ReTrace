@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global safety net
+    // Global safety net: deny everything by default
     match /{document=**} {
       allow read, write: if false;
     }
@@ -23,93 +23,144 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerifiedOwner(userId) {
-      return isSignedIn()
-        && request.auth.uid == userId
-        && request.auth.token.email_verified == true;
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isValidLoggedTest(data, userId) {
+    function isValidPracticeSessionCreate(data, userId) {
       return data.keys().hasAll([
-          'ownerId', 'title', 'subject', 'type', 'date',
-          'marksScored', 'maxMarks', 'durationMins', 'takeaway', 'mistakes', 'createdAt'
+          'uid', 'board', 'classLevel', 'stream', 'subject', 'chapters',
+          'practiceMode', 'isPersonalized', 'personalizationLabel', 'questionCount',
+          'requestedFormats', 'recommendationReasons', 'targetMistakeCategories',
+          'sourceTestIds', 'modelName', 'qualityReview', 'questions', 'responses',
+          'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks', 'accuracy',
+          'answeredCount', 'unansweredCount', 'status', 'startedAt', 'startedAtIso',
+          'completedAt', 'completedAtIso', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'title', 'subject', 'type', 'date',
-          'marksScored', 'maxMarks', 'durationMins', 'takeaway', 'mistakes', 'createdAt'
+          'uid', 'board', 'classLevel', 'stream', 'subject', 'chapters',
+          'practiceMode', 'isPersonalized', 'personalizationLabel', 'questionCount',
+          'requestedFormats', 'recommendationReasons', 'targetMistakeCategories',
+          'sourceTestIds', 'modelName', 'qualityReview', 'questions', 'responses',
+          'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks', 'accuracy',
+          'answeredCount', 'unansweredCount', 'status', 'startedAt', 'startedAtIso',
+          'completedAt', 'completedAtIso', 'createdAt', 'updatedAt'
         ])
-        && data.ownerId is string
-        && data.ownerId == userId
-        && data.ownerId == request.auth.uid
-        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.board is string && data.board.size() >= 1 && data.board.size() <= 30
+        && data.classLevel is int && data.classLevel in [10, 11, 12]
+        && (data.stream == null || (data.stream is string && data.stream.size() <= 40))
         && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
-        && data.type is string && data.type.size() >= 1 && data.type.size() <= 60
-        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
-        && (data.marksScored is int || data.marksScored is float) && data.marksScored >= 0
-        && (data.maxMarks is int || data.maxMarks is float) && data.maxMarks > 0
-        && data.marksScored <= data.maxMarks
-        && (data.durationMins is int || data.durationMins is float) && data.durationMins >= 5 && data.durationMins <= 600
-        && data.takeaway is string && data.takeaway.size() <= 1000
-        && data.mistakes is list && data.mistakes.size() <= 40
-        && (data.mistakes.size() == 0 || data.mistakes[0] is map)
-        && data.createdAt == request.time;
-    }
-
-    function isValidPracticeSession(data, userId) {
-      return data.keys().hasAll([
-          'ownerId', 'selectionMode', 'subject', 'chapter', 'mistakeCategory',
-          'sourceTestTitle', 'sourceNote', 'questionCount', 'questionFormat',
-          'modelName', 'status', 'correctCount', 'accuracy', 'questions', 'createdAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'selectionMode', 'subject', 'chapter', 'mistakeCategory',
-          'sourceTestTitle', 'sourceNote', 'questionCount', 'questionFormat',
-          'modelName', 'status', 'correctCount', 'accuracy', 'questions', 'createdAt'
-        ])
-        && data.ownerId is string
-        && data.ownerId == userId
-        && data.ownerId == request.auth.uid
-        && data.selectionMode in ['mistake', 'chapter']
-        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 60
-        && data.chapter is string && data.chapter.size() >= 1 && data.chapter.size() <= 120
-        && data.mistakeCategory is string && data.mistakeCategory.size() <= 60
-        && data.sourceTestTitle is string && data.sourceTestTitle.size() <= 160
-        && data.sourceNote is string && data.sourceNote.size() <= 500
-        && data.questionCount is int && data.questionCount >= 3 && data.questionCount <= 10
-        && data.questionFormat in ['mixed', 'mcq', 'numerical']
+        && data.chapters is list && data.chapters.size() >= 1 && data.chapters.size() <= 20
+        && data.chapters[0] is string
+        && data.practiceMode in ['recommended', 'custom', 'general']
+        && data.isPersonalized is bool
+        && data.personalizationLabel is string && data.personalizationLabel.size() <= 40
+        && data.questionCount is int && data.questionCount in [3, 5, 10]
+        && data.requestedFormats is list && data.requestedFormats.size() <= 10
+        && data.recommendationReasons is list && data.recommendationReasons.size() <= 10
+        && data.targetMistakeCategories is list && data.targetMistakeCategories.size() <= 10
+        && data.sourceTestIds is list && data.sourceTestIds.size() <= 50
         && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 60
-        && data.status == 'completed'
-        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.questionCount
-        && (data.accuracy is int || data.accuracy is float) && data.accuracy >= 0 && data.accuracy <= 100
-        && data.questions is list && data.questions.size() >= 3 && data.questions.size() <= 10
+        && data.qualityReview is map
+        && data.questions is list && data.questions.size() == data.questionCount
         && data.questions[0] is map
-        && data.createdAt == request.time;
+        && data.responses is map && data.responses.size() == 0
+        && (data.marksAwarded is int || data.marksAwarded is float) && data.marksAwarded == 0
+        && (data.totalMaxMarks is int || data.totalMaxMarks is float) && data.totalMaxMarks > 0
+        && (data.attemptedMaxMarks is int || data.attemptedMaxMarks is float) && data.attemptedMaxMarks == 0
+        && data.accuracy == null
+        && data.answeredCount is int && data.answeredCount == 0
+        && data.unansweredCount is int && data.unansweredCount == data.questionCount
+        && data.status == 'in_progress'
+        && data.startedAt == request.time
+        && data.startedAtIso is string && data.startedAtIso.size() <= 40
+        && data.completedAt == null
+        && data.completedAtIso == null
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPracticeSessionMetrics(data) {
+      return data.responses is map
+        && data.responses.size() <= 10
+        && (data.marksAwarded is int || data.marksAwarded is float)
+        && data.marksAwarded >= 0
+        && data.marksAwarded <= existing().totalMaxMarks
+        && (data.totalMaxMarks is int || data.totalMaxMarks is float)
+        && data.totalMaxMarks == existing().totalMaxMarks
+        && (data.attemptedMaxMarks is int || data.attemptedMaxMarks is float)
+        && data.attemptedMaxMarks >= 0
+        && data.attemptedMaxMarks <= existing().totalMaxMarks
+        && (data.accuracy == null || ((data.accuracy is int || data.accuracy is float) && data.accuracy >= 0 && data.accuracy <= 100))
+        && data.answeredCount is int && data.answeredCount >= 0 && data.answeredCount <= existing().questionCount
+        && data.unansweredCount is int && data.unansweredCount >= 0 && data.unansweredCount <= existing().questionCount
+        && (data.answeredCount + data.unansweredCount) == existing().questionCount
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create, update: if isOwner(userId) && isValidId(userId);
+      allow list, delete: if false;
     }
 
     match /users/{userId}/tests/{testId} {
-      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(testId);
-      allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
-      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(testId) && isValidLoggedTest(incoming(), userId);
-      allow update: if isVerifiedOwner(userId)
-        && isValidId(userId)
-        && isValidId(testId)
-        && incoming().ownerId == existing().ownerId
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'marksScored', 'takeaway', 'mistakes'])
-        && incoming().title is string && incoming().title.size() >= 1 && incoming().title.size() <= 160
-        && (incoming().marksScored is int || incoming().marksScored is float) && incoming().marksScored >= 0 && incoming().marksScored <= existing().maxMarks
-        && incoming().takeaway is string && incoming().takeaway.size() <= 1000
-        && incoming().mistakes is list && incoming().mistakes.size() <= 40
-        && (incoming().mistakes.size() == 0 || incoming().mistakes[0] is map);
-      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(testId) && existing().ownerId == request.auth.uid;
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(testId);
+      allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidId(testId) && incoming().uid == request.auth.uid;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidId(testId) && incoming().uid == existing().uid;
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(testId) && existing().uid == request.auth.uid;
+    }
+
+    match /users/{userId}/_verification/{docId} {
+      allow read, write: if isOwner(userId) && isValidId(userId) && isValidId(docId);
     }
 
     match /users/{userId}/practiceSessions/{sessionId} {
-      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(sessionId);
-      allow list: if isSignedIn() && request.auth.uid == userId && existing().ownerId == request.auth.uid;
-      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && isValidPracticeSession(incoming(), userId);
-      allow update: if false;
-      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(sessionId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sessionId)
+        && isValidPracticeSessionCreate(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sessionId)
+        && existing().status == 'in_progress'
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().startedAt == existing().startedAt
+        && incoming().questions == existing().questions
+        && isValidPracticeSessionMetrics(incoming())
+        && (
+          // Action 1: Save progressive answer while keeping status in_progress
+          (
+            incoming().status == 'in_progress'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'responses', 'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks',
+              'accuracy', 'answeredCount', 'unansweredCount', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Complete session (terminal state transition)
+          (
+            incoming().status == 'completed'
+            && incoming().completedAt == request.time
+            && (incoming().completedAtIso is string && incoming().completedAtIso.size() <= 40)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'marksAwarded', 'totalMaxMarks', 'attemptedMaxMarks',
+              'accuracy', 'answeredCount', 'unansweredCount',
+              'completedAt', 'completedAtIso', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(sessionId)
+        && existing().uid == request.auth.uid;
     }
   }
 }
